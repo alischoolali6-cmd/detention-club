@@ -73,20 +73,15 @@
   $("resetBtn").addEventListener("click", resetAll);
   function slotAct(id, t, action) {
     var b = byId(id);
-    if (action === "finish_early") {
-      var later = slotsOf(b).filter(function (s) { return !s.slot_status && s.slot_time > t; }).map(function (s) { return h12(s.slot_time); });
-      if (!confirm(b.name + " finished early. Give " + later.join(", ") + " to someone else?" + (b.method === "cash" ? " They only pay for the matches they played." : " (Benefit: no refund.)"))) return;
-    }
     sb.rpc("fc_admin_slot", { p_id: id, p_time: t, p_action: action }).then(function (r) {
-      done(r, action === "no_show" ? "Marked " + h12(t) + " as didn't show — that time is free" : action === "finish_early" ? "Finished early — later times are free now" : h12(t) + " finished");
+      done(r, action === "no_show" ? "Marked " + h12(t) + " as didn't show — that time is free" : action === "early" ? h12(t) + " finished early — this time is free for someone else" : h12(t) + " finished");
     });
   }
   function slotButtons(b, t) {
     var a = ' data-id="' + b.id + '" data-t="' + t + '"';
-    var later = slotsOf(b).some(function (s) { return !s.slot_status && s.slot_time > t; });
     return '<button class="btn btn--sm" data-sact="finished"' + a + ">Finished</button> " +
       '<button class="btn btn--ghost btn--sm" data-sact="no_show"' + a + ">Didn't show</button> " +
-      (later ? '<button class="btn btn--ghost btn--sm" data-sact="finish_early"' + a + ">Finished early, free the rest</button> " : "") +
+      '<button class="btn btn--ghost btn--sm" data-sact="early"' + a + ">Finished early (free this time)</button> " +
       '<button class="btn btn--ghost btn--sm" data-act="swap" data-id="' + b.id + '">Swap person</button>' + shotBtn(b);
   }
   document.addEventListener("click", function (e) { var x = e.target.closest("[data-sact]"); if (x) slotAct(x.dataset.id, x.dataset.t, x.dataset.sact); });
@@ -133,7 +128,7 @@
     var q = $("q").value.trim().toLowerCase(), st = $("fStatus").value;
     var list = rows.filter(function (b) { return (!st || b.status === st) && (!q || (b.name + b.phone + b.code).toLowerCase().indexOf(q) > -1); });
     $("allTable").innerHTML = "<tr><th>Phone</th><th>Name</th><th>Times</th><th>Pay</th><th>Status</th><th></th></tr>" + list.map(function (b) {
-      return "<tr><td><b>" + esc(b.phone) + "</b></td><td>" + esc(b.name) + "<br><small>" + esc(b.code) + "</small></td><td>" + slotsOf(b).map(function (s) { return h12(s.slot_time) + (s.slot_status === "finished" ? " ✓" : s.slot_status === "no_show" ? " ✗" : ""); }).join(", ") + "</td><td>" + (b.method === "cash" ? "Cash" : "Benefit") + "<br><small>" + bd(b.amount_fils) + (b.paid ? " paid" : "") + "</small></td><td>" + (b.cancelled_by === "customer" ? "Cancelled by customer" : LBL[b.status]) + "</td><td>" + buttons(b) + "</td></tr>";
+      return "<tr><td><b>" + esc(b.phone) + "</b></td><td>" + esc(b.name) + "<br><small>" + esc(b.code) + "</small></td><td>" + slotsOf(b).map(function (s) { return h12(s.slot_time) + (s.slot_status === "finished" ? " ✓" : s.slot_status === "early" ? " ✓ early" : s.slot_status === "no_show" ? " ✗" : ""); }).join(", ") + "</td><td>" + (b.method === "cash" ? "Cash" : "Benefit") + "<br><small>" + bd(b.amount_fils) + (b.paid ? " paid" : "") + "</small></td><td>" + (b.cancelled_by === "customer" ? "Cancelled by customer" : LBL[b.status]) + "</td><td>" + buttons(b) + "</td></tr>";
     }).join("") || "<tr><td>No bookings yet.</td></tr>";
   }
   $("q").addEventListener("input", drawAll); $("fStatus").addEventListener("change", drawAll);
