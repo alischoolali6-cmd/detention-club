@@ -357,6 +357,61 @@ begin
    where id = p_id;
 end $$;
 
+-- Each booked time can be marked on its own: finished, didn't show, or freed when they finish early.
+alter table fc_booking_slots add column if not exists slot_status text;
+alter table fc_booking_slots drop constraint if exists fc_booking_slots_slot_status_check;
+alter table fc_booking_slots add constraint fc_booking_slots_slot_status_check check (slot_status in ('finished','no_show'));
+
+-- a time marked "didn't show" is free again for someone else
+create or replace function fc_taken(p_date date, p_time text) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from fc_booking_slots sl join fc_bookings b on b.id = sl.booking_id
+  where sl.slot_date = p_date and sl.slot_time = p_time and sl.slot_status is distinct from 'no_show'
+    and (b.status in ('booked','checked_in','completed')
+         or (b.status = 'pending_payment' and b.hold_expires_at > now()))
+$$;
+
+-- admin marks ONE time: 'finished', 'no_show', or 'finish_early' (finished now, later times are given back)
+create or replace function fc_admin_slot(p_id uuid, p_time text, p_action text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare b fc_bookings%rowtype; price int; left_n int; fin_n int; freed int := 0;
+begin
+  if auth.uid() is null then raise exception 'Not allowed.'; end if;
+  if p_action not in ('finished','no_show','finish_early') then raise exception 'Bad action.'; end if;
+  select * into b from fc_bookings where id = p_id for update;
+  if not found then raise exception 'Booking not found.'; end if;
+  select price_fils into price from fc_settings where id = 1;
+
+  update fc_booking_slots set slot_status = case when p_action = 'no_show' then 'no_show' else 'finished' end
+   where booking_id = p_id and slot_time = p_time;
+  if not found then raise exception 'That time is not in this booking.'; end if;
+
+  if p_action = 'finish_early' then
+    delete from fc_booking_slots where booking_id = p_id and slot_status is null and slot_time > p_time;
+    get diagnostics freed = row_count;
+  end if;
+
+  select count(*) filter (where slot_status is null), count(*) filter (where slot_status = 'finished')
+    into left_n, fin_n from fc_booking_slots where booking_id = p_id;
+
+  -- cash: they pay only for the matches they played. Benefit: already paid, no refund.
+  if b.method = 'cash' then
+    update fc_bookings set amount_fils = price * (fin_n + left_n) where id = p_id;
+  end if;
+
+  if left_n = 0 then
+    update fc_bookings set
+      status = case when fin_n > 0 then 'completed' else 'no_show' end,
+      paid = case when b.method = 'cash' then fin_n > 0 else paid end,
+      paid_at = case when b.method = 'cash' and fin_n > 0 then now() else paid_at end,
+      hold_expires_at = null
+     where id = p_id;
+  end if;
+  return jsonb_build_object('left', left_n, 'finished', fin_n, 'freed', freed);
+end $$;
+revoke all on function fc_admin_slot(uuid,text,text) from public;
+grant execute on function fc_admin_slot(uuid,text,text) to authenticated;
+
 -- ============ PERMISSIONS ============
 revoke all on function fc_taken(date,text) from public;
 revoke all on function fc_expire_holds() from public;
