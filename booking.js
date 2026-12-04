@@ -16,7 +16,7 @@
   function ampm(t) { return +t.split(":")[0] >= 12 ? "PM" : "AM"; }
   function fmt12(t) { return hhmm(t) + " " + ampm(t); }
   function addMin(t, n) { var p = t.split(":"), x = (+p[0]) * 60 + (+p[1]) + n; return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); }
-  function range(t) { var e = addMin(t, cfg.slot_minutes); return ampm(t) === ampm(e) ? hhmm(t) + "–" + hhmm(e) + " " + ampm(e) : fmt12(t) + "–" + fmt12(e); }
+  function range(t) { return fmt12(t); }
   function longDate(d) { try { return new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); } catch (e) { return d; } }
   function errText(e) { return ((e && e.message) || "Something went wrong. Please try again.").replace(/^.*?:\s*/, ""); }
   function method() { var r = document.querySelector('input[name="method"]:checked'); return r ? r.value : null; }
@@ -51,11 +51,11 @@
   function showNotReady() { $("notReady").hidden = false; $("formArea").hidden = true; $("fcChips").innerHTML = ""; }
 
   function fillStatic() {
-    var chips = [longDate(cfg.event_date), fmt12(cfg.start_time) + " – " + fmt12(cfg.end_time), bd(cfg.price_fils).replace(/^0\.5.*/, "500 fils") + " per match", cfg.slot_minutes + " minutes", "Quest School"];
+    var chips = [longDate(cfg.event_date), fmt12(cfg.start_time) + " – " + fmt12(cfg.end_time), bd(cfg.price_fils).replace(/^0\.5.*/, "500 fils") + " per match", "Quest School"];
     $("fcChips").innerHTML = chips.map(function (c) { return '<span class="fc-chip">' + esc(c) + "</span>"; }).join("");
     $("rulePrice").textContent = cfg.price_fils < 1000 ? cfg.price_fils + " fils" : bd(cfg.price_fils);
     $("ruleHours").textContent = fmt12(cfg.start_time) + " to " + fmt12(cfg.end_time); $("ruleDate").textContent = longDate(cfg.event_date);
-    $("slotHelp").textContent = "Each session is " + cfg.slot_minutes + " minutes. You can pick up to " + cfg.max_slots_per_booking + " sessions.";
+    $("slotHelp").textContent = "Tap the times you want. You can pick up to " + cfg.max_slots_per_booking + " times.";
   }
 
   /* ---------- times ---------- */
