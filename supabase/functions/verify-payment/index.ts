@@ -5,7 +5,7 @@
 // Rules a screenshot must pass (all of them):
 //   1. it is a completed payment confirmation (not an entry page, QR page or pending screen)
 //   2. it looks genuine (not edited, not a photo of another screen)
-//   3. the amount is exactly the booking total (500 fils x number of sessions, e.g. 4 sessions = 2.000 BD)
+//   3. the amount is at least the booking total (500 fils x number of sessions, e.g. 4 sessions = 2.000 BD). Paying more is accepted.
 //   4. it was paid to our IBAN
 //   5. it was paid within the last 30 minutes (Bahrain time)
 //   6. it has not been used for another booking
@@ -80,8 +80,8 @@ export function evaluate(ex, ctx) {
 
   const filsRead = ex.amount_bhd == null || isNaN(Number(ex.amount_bhd)) ? null : Math.round(Number(ex.amount_bhd) * 1000);
   const currencyOk = !ex.currency || /^(BHD|BD)$/i.test(String(ex.currency).trim());
-  add("amount", filsRead === ctx.expectedFils && currencyOk,
-    "The payment must be exactly " + bd(ctx.expectedFils) + ". " + (filsRead == null ? "We could not read the amount." : "We read " + bd(filsRead) + "."),
+  add("amount", filsRead != null && filsRead >= ctx.expectedFils && currencyOk,
+    "The payment must be at least " + bd(ctx.expectedFils) + ". " + (filsRead == null ? "We could not read the amount." : "We read " + bd(filsRead) + "."),
     filsRead == null ? "unreadable" : String(filsRead));
 
   const ib = ibanMatches(ex.beneficiary_iban, ctx.expectedIban);
@@ -137,7 +137,7 @@ export const SYSTEM_PROMPT =
   "Always answer by calling the report_receipt tool.";
 
 export async function callAnthropic({ apiKey, model, mediaType, base64, expectedFils, fetchImpl }) {
-  const expected = expectedFils ? "This customer booked and must have paid EXACTLY " + bd(expectedFils) + " (" + (Number(expectedFils) / 1000) + " BHD). Not less and not more. Still report the amount exactly as it appears in the image, even if it is different. " : "";
+  const expected = expectedFils ? "This customer booked and must have paid at least " + bd(expectedFils) + " (" + (Number(expectedFils) / 1000) + " BHD). Less is not enough; more is fine. Still report the amount exactly as it appears in the image, even if it is different. " : "";
   const res = await (fetchImpl || fetch)("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
