@@ -28,6 +28,7 @@
       <button class="tab" data-tab="now" aria-pressed="true">Now</button>
       <button class="tab" data-tab="all" aria-pressed="false">All bookings</button>
       <button class="tab" data-tab="add" aria-pressed="false">Add booking</button>
+      <button class="tab" data-tab="pay" aria-pressed="false">Payments</button>
       <button class="tab" data-tab="views" aria-pressed="false">Views</button>
       <button class="tab" data-tab="settings" aria-pressed="false">Settings</button>
     </div>
@@ -54,6 +55,11 @@
         <p class="err" id="aErr" role="alert"></p>
         <button class="btn" id="aBtn">Add booking</button>
       </div>
+    </div>
+
+    <div id="p_pay" hidden>
+      <p class="muted" style="margin:var(--space-sm) 0">Every Benefit screenshot customers uploaded, newest first. Tap a picture to see it big and compare it with your bank app.</p>
+      <div id="payList"></div>
     </div>
 
     <div id="p_views" hidden><div class="stats" id="viewStats"></div><div style="overflow:auto"><table class="t" id="viewTable"></table></div></div>
@@ -92,6 +98,10 @@
   </section>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
+<div id="shotView" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;display:grid;place-items:center;padding:16px" role="dialog" aria-label="Payment screenshot">
+  <img id="shotImg" alt="Payment screenshot" style="max-width:100%;max-height:85vh;border-radius:12px;background:#fff">
+  <button class="btn btn--sm" id="shotClose" style="position:fixed;top:16px;right:16px">Close</button>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="fc-admin.js"></script>

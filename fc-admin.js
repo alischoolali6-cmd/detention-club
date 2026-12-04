@@ -25,8 +25,8 @@
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest(".tab"); if (!b) return;
     document.querySelectorAll("#tabs .tab").forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
-    ["now", "all", "add", "views", "settings"].forEach(function (k) { $("p_" + k).hidden = k !== b.dataset.tab; });
-    if (b.dataset.tab === "views") loadViews();
+    ["now", "all", "add", "pay", "views", "settings"].forEach(function (k) { $("p_" + k).hidden = k !== b.dataset.tab; });
+    if (b.dataset.tab === "views") loadViews(); if (b.dataset.tab === "pay") loadPayments();
   });
 
   function enter() { $("loginView").hidden = true; $("app").hidden = false; load(); clearInterval(timer); timer = setInterval(function () { if (!document.hidden) load(); }, 20000); }
@@ -87,13 +87,14 @@
     return '<button class="btn btn--sm" data-sact="finished"' + a + ">Finished</button> " +
       '<button class="btn btn--ghost btn--sm" data-sact="no_show"' + a + ">Didn't show</button> " +
       (later ? '<button class="btn btn--ghost btn--sm" data-sact="finish_early"' + a + ">Finished early, free the rest</button> " : "") +
-      '<button class="btn btn--ghost btn--sm" data-act="swap" data-id="' + b.id + '">Swap person</button>';
+      '<button class="btn btn--ghost btn--sm" data-act="swap" data-id="' + b.id + '">Swap person</button>' + shotBtn(b);
   }
   document.addEventListener("click", function (e) { var x = e.target.closest("[data-sact]"); if (x) slotAct(x.dataset.id, x.dataset.t, x.dataset.sact); });
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]"); if (!b) return;
     ({ finish: finish, noshow: noShow, swap: swap, del: del })[b.dataset.act](b.dataset.id);
   });
+  function shotBtn(b) { return b.screenshot_path ? ' <button class="btn btn--ghost btn--sm" data-shot="' + esc(b.screenshot_path) + '">Screenshot</button>' : ""; }
   function buttons(b) {
     var id = ' data-id="' + b.id + '"', o = "";
     if (b.status === "cancelled" || b.status === "expired") return '<button class="btn btn--ghost btn--sm" data-act="del"' + id + ' style="color:var(--color-pink)">Delete</button>';
@@ -101,7 +102,7 @@
     if (b.status !== "no_show" && b.status !== "completed") o += '<button class="btn btn--ghost btn--sm" data-act="noshow"' + id + ">Didn't show</button> ";
     o += '<button class="btn btn--ghost btn--sm" data-act="swap"' + id + ">Swap person</button> ";
     o += '<button class="btn btn--ghost btn--sm" data-act="del"' + id + ' style="color:var(--color-pink)">Delete</button>';
-    return o;
+    return o + shotBtn(b);
   }
 
   /* ---- Now / next ---- */
@@ -153,6 +154,39 @@
       toast("Booked " + (r.data && r.data.code ? r.data.code : "")); aSel = []; $("aName").value = ""; $("aPhone").value = ""; $("aNote").value = ""; $("aPaid").checked = false; load();
     });
   });
+
+  /* ---- Payment screenshots ---- */
+  function showShot(path) {
+    sb.storage.from("fc-payments").createSignedUrl(path, 600).then(function (r) {
+      if (!r.data) { toast("Screenshot not found"); return; }
+      $("shotImg").src = r.data.signedUrl; $("shotView").hidden = false;
+    });
+  }
+  $("shotClose").addEventListener("click", function () { $("shotView").hidden = true; $("shotImg").src = ""; });
+  $("shotView").addEventListener("click", function (e) { if (e.target === $("shotView")) $("shotClose").click(); });
+  document.addEventListener("click", function (e) { var x = e.target.closest("[data-shot]"); if (x) showShot(x.dataset.shot); });
+  var WHY = { confirmation: "not a finished payment", genuine: "looks edited / photo of a screen", amount: "wrong amount", iban: "wrong IBAN", time: "date/time wrong or too old", unique: "already used", clarity: "hard to read", duplicate_image: "same picture used before" };
+  function loadPayments() {
+    $("payList").innerHTML = '<p class="muted">Loading…</p>';
+    sb.from("fc_attempts").select("*, fc_bookings(name,phone,code,status,amount_fils,fc_booking_slots(slot_time))").not("screenshot_path", "is", null).order("at", { ascending: false }).limit(200).then(function (r) {
+      var list = r.data || [];
+      if (r.error) { $("payList").innerHTML = '<p class="err">' + esc(r.error.message) + "</p>"; return; }
+      if (!list.length) { $("payList").innerHTML = '<p class="muted">No screenshots yet.</p>'; return; }
+      sb.storage.from("fc-payments").createSignedUrls(list.map(function (a) { return a.screenshot_path; }), 3600).then(function (u) {
+        var urls = {}; (u.data || []).forEach(function (x) { if (x.signedUrl) urls[x.path] = x.signedUrl; });
+        $("payList").innerHTML = list.map(function (a) {
+          var b = a.fc_bookings || {}, ex = a.extraction || {}, bad = (a.reasons || []).map(function (k) { var key = String(k).split(":")[0]; return WHY[key] || k; });
+          var times = (b.fc_booking_slots || []).map(function (s) { return h12(s.slot_time); }).sort().join(", ");
+          return '<div class="form-card" style="margin-bottom:10px;display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">' +
+            (urls[a.screenshot_path] ? '<img src="' + esc(urls[a.screenshot_path]) + '" data-shot="' + esc(a.screenshot_path) + '" alt="Screenshot" style="width:110px;max-height:200px;object-fit:cover;border:2px solid var(--color-ink);border-radius:10px;cursor:zoom-in">' : '<div class="muted" style="width:110px">No picture</div>') +
+            '<div style="flex:1;min-width:200px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + esc(b.name || "?") + " · " + esc(b.phone || "") + '</b><span class="status ' + (a.passed ? "ready" : "cancelled") + '">' + (a.passed ? "Passed" : "Rejected") + "</span></div>" +
+            "<small>" + new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " · " + esc(times) + " · should pay " + bd(b.amount_fils || 0) + "</small>" +
+            (ex && (ex.amount_bhd != null || ex.beneficiary_iban) ? "<p style=\"margin-top:6px\"><small>Checker read: <b>" + esc(ex.amount_bhd != null ? ex.amount_bhd + " " + (ex.currency || "") : "?") + "</b> to <b>" + esc(ex.beneficiary_iban || "?") + "</b> at " + esc(ex.transaction_datetime || "?") + (ex.sender_name ? " from " + esc(ex.sender_name) : "") + (ex.reference ? " · ref " + esc(ex.reference) : "") + "</small></p>" : "") +
+            (!a.passed && bad.length ? '<p class="err" style="min-height:0;margin-top:4px">' + esc(bad.join(", ")) + "</p>" : "") + "</div></div>";
+        }).join("");
+      });
+    });
+  }
 
   /* ---- Views ---- */
   function loadViews() {
