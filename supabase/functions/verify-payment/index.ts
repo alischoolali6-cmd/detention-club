@@ -8,7 +8,8 @@
 //   3. the amount is at least the booking total (500 fils x number of sessions, e.g. 4 sessions = 2.000 BD). Paying more is accepted.
 //   4. it was paid to our IBAN
 //   5. it was paid within the last 30 minutes (Bahrain time)
-//   6. it has not been used for another booking
+//   6. it has not been used for another booking: same picture, same Ref#, or the same
+//      date+time + amount + sender (From IBAN / From mobile) as a payment already accepted
 //   7. it is readable (model confidence)
 
 export const MAX_ATTEMPTS = 3;
@@ -55,6 +56,36 @@ export async function fingerprintOf(ex) {
     normalizeIban(ex.beneficiary_iban),
     String(ex.sender_name || "").trim().toUpperCase(),
   ]));
+}
+
+export function normRef(s) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+export function normPhone(s) { const d = String(s || "").replace(/[^0-9]/g, ""); return d.length >= 8 ? d.slice(-8) : ""; }
+const filsOf = (x) => x && x.amount_bhd != null && !isNaN(Number(x.amount_bhd)) ? Math.round(Number(x.amount_bhd) * 1000) : null;
+
+function looseIbanEq(x, y) {
+  if (x === y) return true;
+  const part = (v) => v.includes("*") ? [v.slice(0, v.indexOf("*")), v.slice(v.lastIndexOf("*") + 1)] : [v, v];
+  const [hx, tx] = part(x), [hy, ty] = part(y);
+  const h = Math.min(hx.length, hy.length), t = Math.min(tx.length, ty.length);
+  return h >= 4 && t >= 3 && hx.slice(0, h) === hy.slice(0, h) && tx.slice(-t) === ty.slice(-t);
+}
+
+// Is payment "a" the same real transfer as an already-accepted payment "b"?
+export function samePayment(a, b) {
+  if (!a || !b) return false;
+  const ra = normRef(a.reference), rb = normRef(b.reference);
+  if (ra.length >= 6 && ra === rb) return true;                        // same Ref#
+  const ta = String(a.transaction_datetime || "").trim(), tb = String(b.transaction_datetime || "").trim();
+  if (!ta || ta !== tb || filsOf(a) == null || filsOf(a) !== filsOf(b)) return false;   // different time or amount
+  const ia = normalizeIban(a.sender_iban), ib = normalizeIban(b.sender_iban);
+  const pa = normPhone(a.sender_mobile), pb = normPhone(b.sender_mobile);
+  const na = String(a.sender_name || "").trim().toUpperCase(), nb = String(b.sender_name || "").trim().toUpperCase();
+  const known = (ia && ib) || (pa && pb) || (na && nb);
+  if (!known) return true;                                              // same minute + amount, no way to tell apart: refuse
+  if (ia && ib && looseIbanEq(ia, ib)) return true;
+  if (pa && pb && pa === pb) return true;
+  if (na && nb && na === nb && !(ia && ib) && !(pa && pb)) return true;
+  return false;
 }
 
 export function safeEqual(a, b) {
@@ -116,7 +147,9 @@ export const RECEIPT_TOOL = {
       currency: { type: ["string", "null"], description: "Currency code as shown, e.g. BHD or BD. null if not visible." },
       beneficiary_iban: { type: ["string", "null"], description: "The IBAN the money was sent TO (the 'To IBAN' / beneficiary / receiver IBAN), exactly as shown, e.g. BH77BBKU**********7086. Keep every visible character and use * for hidden ones. Never report the 'From IBAN' here. null if no receiving IBAN is visible." },
       beneficiary_name: { type: ["string", "null"], description: "Name of the receiver, if shown." },
-      sender_name: { type: ["string", "null"], description: "Name of the sender, if shown." },
+      sender_name: { type: ["string", "null"], description: "Name of the sender / From Account, if shown." },
+      sender_iban: { type: ["string", "null"], description: "The 'From IBAN' (the payer's IBAN) exactly as shown, with * for hidden characters, e.g. BH45ALSA**********0000. null if not shown." },
+      sender_mobile: { type: ["string", "null"], description: "The 'From Mobile Number' exactly as shown, e.g. +97339848769. null if not shown." },
       transaction_datetime: { type: ["string", "null"], description: "Date and time of the transaction (not the phone's status-bar clock), converted to 24-hour YYYY-MM-DD HH:MM in Bahrain local time. Example: '04 Dec 2026 - 21:16' is '2026-12-04 21:16'. null if the date or the time is not visible." },
       reference: { type: ["string", "null"], description: "Transaction or reference number, if shown." },
       status_text: { type: ["string", "null"], description: "The status wording on the screen, e.g. Successful." },
@@ -236,14 +269,14 @@ export async function handleRequest(body, deps) {
   }
 
   const fp = await fingerprintOf(ex);
-  const duplicate = await deps.fingerprintUsed(fp);
+  const duplicate = (await deps.fingerprintUsed(fp)) || (deps.paymentUsed ? await deps.paymentUsed(ex) : false);
   const verdict = evaluate(ex, { expectedFils: booking.amount_fils, expectedIban: settings.iban, nowMs: now, windowMin: settings.pay_window_minutes || 30, duplicate });
   await deps.recordAttempt({ booking, aiCalled: true, passed: verdict.ok, reasons: verdict.reasons, extraction: ex, path, hash });
 
   if (!verdict.ok) {
     return { ok: false, error: "rejected", reasons: verdict.reasons, attempts_left: Math.max(0, MAX_ATTEMPTS - used - 1) };
   }
-  const saved = await deps.markBooked(booking, { hash, fingerprint: fp, reference: ex.reference || null, info: ex, path });
+  const saved = await deps.markBooked(booking, { hash, fingerprint: fp, reference: normRef(ex.reference) || null, info: ex, path });
   if (!saved.ok) {
     return { ok: false, error: "rejected", reasons: [saved.duplicate ? "This payment was already used for another booking." : "We could not confirm your booking. Please see our staff."], attempts_left: Math.max(0, MAX_ATTEMPTS - used - 1) };
   }
@@ -308,6 +341,17 @@ if (typeof Deno !== "undefined" && Deno.serve) {
         async imageHashUsed(hash) {
           const { data } = await db.from("fc_bookings").select("id").eq("payment_hash", hash).limit(1);
           return !!(data && data.length);
+        },
+        async paymentUsed(ex) {
+          const ref = normRef(ex.reference);
+          if (ref.length >= 6) {
+            const { data } = await db.from("fc_bookings").select("id").eq("payment_ref", ref).limit(1);
+            if (data && data.length) return true;
+          }
+          const dt = String(ex.transaction_datetime || "").trim();
+          if (!dt) return false;
+          const { data } = await db.from("fc_bookings").select("payment_info").eq("paid", true).eq("payment_info->>transaction_datetime", dt).limit(50);
+          return (data || []).some((r) => samePayment(ex, r.payment_info));
         },
         async fingerprintUsed(fp) {
           const { data } = await db.from("fc_bookings").select("id").eq("payment_fingerprint", fp).limit(1);

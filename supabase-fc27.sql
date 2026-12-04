@@ -70,6 +70,8 @@ create table if not exists fc_bookings (
 );
 create unique index if not exists fc_bookings_payment_hash_idx on fc_bookings (payment_hash) where payment_hash is not null;
 create unique index if not exists fc_bookings_payment_fp_idx on fc_bookings (payment_fingerprint) where payment_fingerprint is not null;
+-- one bank reference (Ref#) can only pay for one booking
+create unique index if not exists fc_bookings_payment_ref_uidx on fc_bookings (payment_ref) where payment_ref is not null;
 create index if not exists fc_bookings_phone_idx on fc_bookings (phone, created_at desc);
 
 create table if not exists fc_booking_slots (
