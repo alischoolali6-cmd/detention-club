@@ -253,15 +253,30 @@
   }
 
   /* ---------- find my booking ---------- */
-  $("findForm").addEventListener("submit", function (e) {
-    e.preventDefault(); $("findErr").textContent = ""; $("findResult").innerHTML = "";
-    DC.sb.rpc("fc_lookup_phone", { p_phone: $("findPhone").value }).then(function (r) {
+  function findBookings() {
+    $("findErr").textContent = ""; $("findResult").innerHTML = "";
+    var phone = $("findPhone").value;
+    return DC.sb.rpc("fc_lookup_phone", { p_phone: phone }).then(function (r) {
       var list = r.data || [];
       if (r.error || !list.length) { $("findErr").textContent = "We could not find a booking with that phone number."; return; }
       $("findResult").innerHTML = list.map(function (b) {
+        var canCancel = b.status === "booked" || b.status === "pending_payment";
         return '<div class="form-card" style="max-width:30rem;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>' + esc(b.name) + '</b><span class="status ' + (b.status === "booked" || b.status === "checked_in" ? "ready" : "received") + '">' + esc(STATUS[b.status] || b.status) + "</span></div><p>" + (b.method === "cash" ? "Cash" : "Benefit") + " · " + bd(b.amount_fils) + (b.paid ? " · paid" : "") + '</p><ul class="items-list">' +
-          (b.slots || []).map(function (t) { return "<li><span>" + esc(longDate(b.date)) + "</span><span><b>" + esc(range(t)) + "</b></span></li>"; }).join("") + "</ul></div>";
+          (b.slots || []).map(function (t) { return "<li><span>" + esc(longDate(b.date)) + "</span><span><b>" + esc(range(t)) + "</b></span></li>"; }).join("") + "</ul>" +
+          (canCancel ? '<button type="button" class="btn btn--ghost btn--sm" data-cancel="' + esc(b.id) + '" data-paid="' + (b.paid ? 1 : 0) + '" style="margin-top:8px">Cancel this booking</button>' : "") + "</div>";
       }).join("");
+    });
+  }
+  $("findForm").addEventListener("submit", function (e) { e.preventDefault(); findBookings(); });
+  $("findResult").addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-cancel]"); if (!btn) return;
+    var warn = btn.dataset.paid === "1" ? "\n\nYou paid by Benefit. Please talk to us at the stall about your money." : "";
+    if (!confirm("Cancel this booking? Your time will be given to someone else." + warn)) return;
+    var name = prompt("To confirm, type the name you booked with:"); if (!name) return;
+    btn.disabled = true; btn.textContent = "Cancelling…";
+    DC.sb.rpc("fc_cancel_booking", { p_id: btn.dataset.cancel, p_phone: $("findPhone").value, p_name: name }).then(function (r) {
+      if (r.error) { btn.disabled = false; btn.textContent = "Cancel this booking"; toast(errText(r.error)); return; }
+      toast("Your booking was cancelled"); try { localStorage.removeItem(KEY); } catch (e2) {} findBookings(); if (!$("formArea").hidden) loadSlots();
     });
   });
 

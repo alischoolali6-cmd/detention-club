@@ -261,7 +261,10 @@ begin
     'date', (select slot_date from fc_booking_slots where booking_id = b.id limit 1));
 end $$;
 
--- Find my booking by phone number only (shows first letter of the name, times and status)
+-- Customers can cancel their own booking (phone number + the name they booked with)
+alter table fc_bookings add column if not exists cancelled_at timestamptz;
+alter table fc_bookings add column if not exists cancelled_by text;
+
 create or replace function fc_lookup_phone(p_phone text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare d text := right(regexp_replace(coalesce(p_phone,''), '[^0-9]', '', 'g'), 8);
@@ -270,7 +273,7 @@ begin
   if length(d) < 8 then return '[]'::jsonb; end if;
   return coalesce((
     select jsonb_agg(jsonb_build_object(
-      'name', left(b.name, 1) || '***', 'status', b.status, 'method', b.method, 'amount_fils', b.amount_fils, 'paid', b.paid,
+      'id', b.id, 'name', left(b.name, 1) || '***', 'status', b.status, 'method', b.method, 'amount_fils', b.amount_fils, 'paid', b.paid,
       'date', (select slot_date from fc_booking_slots where booking_id = b.id limit 1),
       'slots', coalesce((select jsonb_agg(sl.slot_time order by sl.slot_time) from fc_booking_slots sl where sl.booking_id = b.id), '[]'::jsonb)
     ) order by b.created_at desc)
@@ -278,8 +281,30 @@ begin
     where right(regexp_replace(b.phone, '[^0-9]', '', 'g'), 8) = d
       and b.status in ('booked','checked_in','completed','pending_payment')), '[]'::jsonb);
 end $$;
+
+create or replace function fc_cancel_booking(p_id uuid, p_phone text, p_name text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare b fc_bookings%rowtype; d text := right(regexp_replace(coalesce(p_phone,''), '[^0-9]', '', 'g'), 8);
+begin
+  select * into b from fc_bookings where id = p_id for update;
+  if not found or length(d) < 8 or right(regexp_replace(b.phone, '[^0-9]', '', 'g'), 8) <> d then
+    raise exception 'We could not find that booking.';
+  end if;
+  if lower(split_part(trim(b.name), ' ', 1)) <> lower(split_part(trim(coalesce(p_name,'')), ' ', 1)) then
+    raise exception 'The name does not match the booking.';
+  end if;
+  if b.status not in ('booked','pending_payment') then raise exception 'This booking cannot be cancelled now.'; end if;
+  if exists (select 1 from fc_booking_slots sl where sl.booking_id = b.id and fc_is_past(sl.slot_date, sl.slot_time)) then
+    raise exception 'Your time has already started, so it cannot be cancelled.';
+  end if;
+  update fc_bookings set status = 'cancelled', cancelled_at = now(), cancelled_by = 'customer', hold_expires_at = null where id = b.id;
+  return jsonb_build_object('ok', true, 'method', b.method, 'paid', b.paid);
+end $$;
+
 revoke all on function fc_lookup_phone(text) from public;
+revoke all on function fc_cancel_booking(uuid,text,text) from public;
 grant execute on function fc_lookup_phone(text) to anon, authenticated;
+grant execute on function fc_cancel_booking(uuid,text,text) to anon, authenticated;
 
 -- ============ ADMIN ONLY ============
 create or replace function fc_admin_add_booking(p_name text, p_phone text, p_method text, p_slots text[], p_paid boolean, p_note text)

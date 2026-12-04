@@ -77,6 +77,7 @@
   });
   function buttons(b) {
     var id = ' data-id="' + b.id + '"', o = "";
+    if (b.status === "cancelled" || b.status === "expired") return '<button class="btn btn--ghost btn--sm" data-act="del"' + id + ' style="color:var(--color-pink)">Delete</button>';
     if (b.status !== "completed") o += '<button class="btn btn--sm"' + ' data-act="finish"' + id + ">Finished</button> ";
     if (b.status !== "no_show" && b.status !== "completed") o += '<button class="btn btn--ghost btn--sm" data-act="noshow"' + id + ">Didn't show</button> ";
     o += '<button class="btn btn--ghost btn--sm" data-act="swap"' + id + ">Swap person</button> ";
@@ -91,6 +92,10 @@
     today.forEach(function (b) { slotsOf(b).forEach(function (s) { if (s.slot_date === S.event_date) sess.push({ b: b, t: s.slot_time }); }); });
     sess.sort(function (a, c) { return a.t.localeCompare(c.t); });
     var money = today.filter(function (b) { return b.paid; }).reduce(function (a, b) { return a + b.amount_fils; }, 0);
+    var cx = rows.filter(function (b) { return b.cancelled_by === "customer"; }).sort(function (a, c) { return String(c.cancelled_at).localeCompare(String(a.cancelled_at)); });
+    $("cancelList").innerHTML = cx.length ? '<div class="notice" style="background:var(--color-pink);margin-top:var(--space-md)"><b>Cancelled by customer (' + cx.length + ")</b>" + cx.slice(0, 10).map(function (b) {
+      return "<div>" + esc(b.name) + " · " + esc(b.phone) + " · " + slotsOf(b).map(function (s) { return h12(s.slot_time); }).join(", ") + " · " + (b.method === "cash" ? "Cash" : "Benefit" + (b.paid ? " (paid)" : "")) + " · <small>" + new Date(b.cancelled_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + "</small> — spot is free now</div>";
+    }).join("") + "</div>" : "";
     $("stats").innerHTML = stat(bd(money), "Total money") + stat(today.filter(active).length, "Waiting to play") + stat(rows.filter(function (b) { return b.status === "completed"; }).length, "Finished") + stat(rows.filter(function (b) { return b.status === "no_show"; }).length, "Didn't show") + stat(sess.length, "Matches booked");
     var live = sess.filter(function (x) { return x.b.status !== "completed" && x.b.status !== "no_show" && (!n || S.event_date >= n.date) && (S.event_date > n.date || mins(x.t) + S.slot_minutes > n.min - 1); }).slice(0, 12);
     if (!live.length) { $("nowList").innerHTML = '<p class="muted">No upcoming sessions.</p>'; return; }
@@ -108,7 +113,7 @@
     var q = $("q").value.trim().toLowerCase(), st = $("fStatus").value;
     var list = rows.filter(function (b) { return (!st || b.status === st) && (!q || (b.name + b.phone + b.code).toLowerCase().indexOf(q) > -1); });
     $("allTable").innerHTML = "<tr><th>Phone</th><th>Name</th><th>Times</th><th>Pay</th><th>Status</th><th></th></tr>" + list.map(function (b) {
-      return "<tr><td><b>" + esc(b.phone) + "</b></td><td>" + esc(b.name) + "<br><small>" + esc(b.code) + "</small></td><td>" + slotsOf(b).map(function (s) { return h12(s.slot_time); }).join(", ") + "</td><td>" + (b.method === "cash" ? "Cash" : "Benefit") + "<br><small>" + bd(b.amount_fils) + (b.paid ? " paid" : "") + "</small></td><td>" + LBL[b.status] + "</td><td>" + buttons(b) + "</td></tr>";
+      return "<tr><td><b>" + esc(b.phone) + "</b></td><td>" + esc(b.name) + "<br><small>" + esc(b.code) + "</small></td><td>" + slotsOf(b).map(function (s) { return h12(s.slot_time); }).join(", ") + "</td><td>" + (b.method === "cash" ? "Cash" : "Benefit") + "<br><small>" + bd(b.amount_fils) + (b.paid ? " paid" : "") + "</small></td><td>" + (b.cancelled_by === "customer" ? "Cancelled by customer" : LBL[b.status]) + "</td><td>" + buttons(b) + "</td></tr>";
     }).join("") || "<tr><td>No bookings yet.</td></tr>";
   }
   $("q").addEventListener("input", drawAll); $("fStatus").addEventListener("change", drawAll);
