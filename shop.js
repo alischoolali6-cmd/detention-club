@@ -213,7 +213,7 @@
     if (ref === location.hostname) ref = "";
     fetch(cfg.supabaseUrl + "/rest/v1/page_views", {
       method: "POST",
-      headers: { apikey: cfg.supabaseAnonKey, Authorization: "Bearer " + cfg.supabaseAnonKey, "Content-Type": "application/json", Prefer: "return=minimal" },
+      headers: { apikey: cfg.supabaseAnonKey, "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ visitor_id: id, path: location.pathname, referrer: ref, device: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "mobile" : "desktop" }),
       keepalive: true
     }).catch(function () {});

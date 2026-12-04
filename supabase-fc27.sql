@@ -332,6 +332,13 @@ grant execute on function fc_admin_add_booking(text,text,text,text[],boolean,tex
 grant execute on function fc_admin_set_status(uuid,text) to authenticated;
 grant execute on function fc_admin_mark_paid(uuid) to authenticated;
 
+-- table access (newer Supabase projects do not grant this automatically; row rules above still apply)
+grant usage on schema public to anon, authenticated, service_role;
+grant insert on page_views to anon, authenticated;
+grant select, insert, delete on page_views to authenticated, service_role;
+grant select, insert, update, delete on fc_settings, fc_bookings, fc_booking_slots, fc_attempts to authenticated, service_role;
+grant usage, select on all sequences in schema public to anon, authenticated, service_role;
+
 -- ============ PRIVATE BUCKET FOR PAYMENT SCREENSHOTS (only the admin can open them) ============
 do $$
 begin
