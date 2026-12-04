@@ -86,12 +86,13 @@
           <p class="stock-note" id="accName"></p>
         </div>
         <label class="check"><input type="checkbox" id="benefitAgree"><span id="benefitText"></span></label>
+        <p class="notice blue" id="holdInfo"></p>
         <p class="err" id="benefitErr" role="alert"></p>
-        <button class="btn btn--block" id="holdBtn">Hold my times and continue to payment</button>
+        <button class="btn btn--block" id="holdBtn">Hold my times and pay now</button>
 
         <div id="uploadBox" hidden style="display:grid;gap:var(--space-md)">
           <div class="notice" id="holdNotice"></div>
-          <div class="notice blue">Pay exactly <b id="payAmount2"></b> to the IBAN above, then upload the screenshot of the payment <b>taken within 30 minutes of paying</b>. It must show the amount, the IBAN, and the date and time.</div>
+          <div class="notice blue">Send <b id="payAmount2"></b> to the IBAN above now, then upload the screenshot of the finished payment. It must show the amount, the IBAN, and the date and time.</div>
           <label class="field">Screenshot of your Benefit payment<input id="shotFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
           <img id="shotPreview" alt="Your screenshot" hidden style="max-width:100%;max-height:280px;border:var(--border-w) solid var(--color-ink);border-radius:14px;object-fit:contain;background:var(--color-paper-2)">
           <p class="stock-note" id="agreeReminder"></p>

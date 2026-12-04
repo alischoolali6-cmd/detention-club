@@ -31,7 +31,7 @@ create table if not exists fc_settings (
   bookings_open boolean not null default true,
   cash_enabled boolean not null default true,
   benefit_enabled boolean not null default true,
-  hold_minutes int not null default 30 check (hold_minutes between 5 and 120),
+  hold_minutes int not null default 5 check (hold_minutes between 2 and 120),
   pay_window_minutes int not null default 30 check (pay_window_minutes between 5 and 120),
   max_slots_per_booking int not null default 4 check (max_slots_per_booking between 1 and 20),
   max_active_slots_per_phone int not null default 6 check (max_active_slots_per_phone between 1 and 50),
@@ -40,6 +40,7 @@ create table if not exists fc_settings (
   terms_benefit text not null default 'I agree that if I do not arrive at my booked time, and I arrive later while other people are playing, there is no refund and I lose my money.'
 );
 insert into fc_settings (id) values (1) on conflict (id) do nothing;
+update fc_settings set hold_minutes = 5 where id = 1 and hold_minutes = 30;
 
 -- ============ BOOKINGS ============
 create table if not exists fc_bookings (

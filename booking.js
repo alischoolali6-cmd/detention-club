@@ -40,7 +40,7 @@
       $("optBenefit").classList.toggle("is-off", !cfg.benefit_enabled);
       $("optBenefit").querySelector("input").disabled = !cfg.benefit_enabled;
       if (!cfg.benefit_enabled) $("optBenefit").querySelector("small").textContent = "Not available right now";
-      $("cashText").textContent = cfg.terms_cash; $("benefitText").textContent = cfg.terms_benefit; $("agreeReminder").textContent = "By pressing OK you confirm your agreement: " + cfg.terms_benefit;
+      $("holdInfo").textContent = "When you press the button, your times are held for " + cfg.hold_minutes + " minutes. You must send the money and upload the screenshot within " + cfg.hold_minutes + " minutes, or your booking will be cancelled."; $("cashText").textContent = cfg.terms_cash; $("benefitText").textContent = cfg.terms_benefit; $("agreeReminder").textContent = "By pressing OK you confirm your agreement: " + cfg.terms_benefit;
       $("ibanText").textContent = ibanPretty(cfg.iban); $("accName").textContent = cfg.account_name ? "Account name: " + cfg.account_name : "";
       $("formArea").hidden = false; $("findArea").hidden = false;
       return loadSlots().then(resume);
@@ -146,7 +146,7 @@
     if (!$("benefitAgree").checked) { err.textContent = "Please tick the agreement box."; return; }
     if (busy) return; busy = true; $("holdBtn").disabled = true; $("holdBtn").textContent = "Holding your times…";
     DC.sb.rpc("fc_create_booking", { p_name: $("fName").value.trim(), p_phone: phoneValue(), p_method: "benefit", p_slots: selected, p_agree: true }).then(function (r) {
-      busy = false; $("holdBtn").disabled = false; $("holdBtn").textContent = "Hold my times and continue to payment";
+      busy = false; $("holdBtn").disabled = false; $("holdBtn").textContent = "Hold my times and pay now";
       if (r.error) { err.textContent = errText(r.error); loadSlots(); return; }
       remember({ code: r.data.code, token: r.data.claim_token, phone: phoneValue() });
       enterPaying({ code: r.data.code, token: r.data.claim_token, amount_fils: r.data.amount_fils, hold_expires_at: r.data.hold_expires_at, slots: r.data.slots });
@@ -157,7 +157,7 @@
     hold = h; selected = h.slots.slice();
     $("formArea").hidden = false; $("doneArea").hidden = true;
     var r = document.querySelector('input[name="method"][value="benefit"]'); r.checked = true; go("benefit"); $("backBen").hidden = true;
-    $("holdBtn").hidden = true; $("benefitAgree").checked = true; $("benefitAgree").disabled = true; $("benefitText").parentElement.hidden = true;
+    $("holdBtn").hidden = true; $("benefitAgree").checked = true; $("benefitAgree").disabled = true; $("benefitText").parentElement.hidden = true; $("holdInfo").hidden = true;
     $("uploadBox").hidden = false; lockForm(true); renderSlots(); tick(); clearInterval(timerT); timerT = setInterval(tick, 1000);
   }
   function lockForm(on) { ["fName", "fPhone", "fCC"].forEach(function (id) { $(id).disabled = on; }); document.querySelectorAll('input[name="method"]').forEach(function (x) { x.disabled = on || (x.value === "cash" ? !cfg.cash_enabled : !cfg.benefit_enabled); }); }
@@ -165,11 +165,11 @@
     if (!hold) return;
     var left = Math.floor((new Date(hold.hold_expires_at).getTime() - Date.now()) / 1000);
     if (left <= 0) { expired(); return; }
-    $("holdNotice").innerHTML = "Your times are held for <b>" + String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0") + "</b>.";
+    $("holdNotice").innerHTML = "You have <b class=\"fc-timer\">" + String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0") + "</b> to send the money and upload the screenshot, or your booking will be cancelled.";
   }
   function expired() {
     clearInterval(timerT); try { localStorage.removeItem(KEY); } catch (e) {}
-    hold = null; shot = null; lockForm(false); $("uploadBox").hidden = true; $("backBen").hidden = false; $("holdBtn").hidden = false; $("benefitAgree").disabled = false; $("benefitAgree").checked = false; $("benefitText").parentElement.hidden = false;
+    hold = null; shot = null; lockForm(false); $("uploadBox").hidden = true; $("backBen").hidden = false; $("holdBtn").hidden = false; $("benefitAgree").disabled = false; $("benefitAgree").checked = false; $("benefitText").parentElement.hidden = false; $("holdInfo").hidden = false;
     $("benefitErr").textContent = "Your held times ran out. Please pick your times again."; $("shotFile").value = ""; $("shotPreview").hidden = true; $("okBtn").disabled = true;
     loadSlots();
   }
@@ -195,7 +195,7 @@
   $("okBtn").addEventListener("click", function () {
     if (!hold || !shot || busy) return;
     busy = true; $("okBtn").disabled = true; $("okBtn").textContent = "Checking your payment…";
-    $("checkResult").innerHTML = '<p class="muted">Checking your screenshot. This takes a few seconds, please wait.</p>';
+    $("checkResult").innerHTML = '<div class="fc-checking" role="status"><span class="fc-spin" aria-hidden="true"></span><span><b>Confirming your payment…</b><br><small>Checking the amount, the IBAN and the time. Please wait and do not close this page.</small></span></div>';
     var back = function () { busy = false; $("okBtn").textContent = "OK, check my payment"; $("okBtn").disabled = !shot; };
     DC.sb.functions.invoke("verify-payments", { body: { code: hold.code, token: hold.token, image_base64: shot.base64, media_type: shot.media_type } }).then(function (r) {
       var d = r.data;
