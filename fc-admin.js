@@ -227,7 +227,7 @@
     rd.onload = function () {
       var img = new Image(); img.onload = function () {
         var s = Math.min(1, 1500 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        sb.functions.invoke("verify-payment", { body: { dry_run: true, image_base64: c.toDataURL("image/jpeg", .88).split(",")[1], media_type: "image/jpeg", expected_fils: S.price_fils } }).then(function (r) { $("tOut").textContent = JSON.stringify(r.data || r.error, null, 2); });
+        sb.functions.invoke("verify-payments", { body: { dry_run: true, image_base64: c.toDataURL("image/jpeg", .88).split(",")[1], media_type: "image/jpeg", expected_fils: S.price_fils } }).then(function (r) { $("tOut").textContent = JSON.stringify(r.data || r.error, null, 2); });
       }; img.src = rd.result;
     }; rd.readAsDataURL(f);
   });

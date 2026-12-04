@@ -197,7 +197,7 @@
     busy = true; $("okBtn").disabled = true; $("okBtn").textContent = "Checking your payment…";
     $("checkResult").innerHTML = '<p class="muted">Checking your screenshot. This takes a few seconds, please wait.</p>';
     var back = function () { busy = false; $("okBtn").textContent = "OK, check my payment"; $("okBtn").disabled = !shot; };
-    DC.sb.functions.invoke("verify-payment", { body: { code: hold.code, token: hold.token, image_base64: shot.base64, media_type: shot.media_type } }).then(function (r) {
+    DC.sb.functions.invoke("verify-payments", { body: { code: hold.code, token: hold.token, image_base64: shot.base64, media_type: shot.media_type } }).then(function (r) {
       var d = r.data;
       if (r.error || !d) { $("checkResult").innerHTML = '<p class="err">We could not reach the payment checker. Check your internet and try again.</p>'; back(); return; }
       if (d.ok) { finishBenefit(); return; }

@@ -252,14 +252,17 @@ if (typeof Deno !== "undefined" && Deno.serve) {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   };
   const json = (obj) => new Response(JSON.stringify(obj), { status: 200, headers: { ...cors, "Content-Type": "application/json" } });
-  const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+  const secretKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (() => {
+    try { const j = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); return j.default || Object.values(j)[0]; } catch { return undefined; }
+  })();
+  const db = createClient(Deno.env.get("SUPABASE_URL"), secretKey);
 
   Deno.serve(async (req) => {
     if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
     try {
       const body = await req.json();
       const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-      const model = Deno.env.get("FC_MODEL") || "claude-sonnet-5";
+      const model = Deno.env.get("FC_MODEL") || "claude-haiku-5-5";
       const deps = {
         maxPerHour: Number(Deno.env.get("FC_MAX_AI_PER_HOUR")) || 150,
         async getSettings() { const { data } = await db.from("fc_settings").select("*").eq("id", 1).maybeSingle(); return data; },
