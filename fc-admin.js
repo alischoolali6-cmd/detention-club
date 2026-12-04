@@ -4,7 +4,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var sb = window.__fcSb || supabase.createClient(DC_CONFIG.supabaseUrl, DC_CONFIG.supabaseAnonKey);
   var S = null, rows = [], aSel = [], timer = null;
-  var LBL = { booked: "Booked", checked_in: "Checked in", completed: "Finished", pending_payment: "Waiting for payment", expired: "Expired", cancelled: "Cancelled", no_show: "Missed" };
+  var LBL = { booked: "Booked", checked_in: "Checked in", completed: "Finished", pending_payment: "Waiting for payment", expired: "Expired", cancelled: "Cancelled", no_show: "Didn't show" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 2600); }
   function bd(f) { return (f / 1000).toFixed(3) + " BD"; }
@@ -46,27 +46,41 @@
   function active(b) { return b.status === "booked" || b.status === "checked_in" || b.status === "pending_payment"; }
 
   /* ---- actions ---- */
-  function act(id, kind) {
-    var p = kind === "paid" ? sb.rpc("fc_admin_mark_paid", { p_id: id }) : sb.rpc("fc_admin_set_status", { p_id: id, p_status: kind });
-    p.then(function (r) { if (r.error) toast(r.error.message); else { toast("Done"); load(); } });
+  function done(r, msg) { if (r.error) toast(r.error.message); else { toast(msg); load(); } }
+  function byId(id) { return rows.filter(function (b) { return b.id === id; })[0]; }
+  function finish(id) { sb.from("fc_bookings").update({ status: "completed", paid: true, paid_at: new Date().toISOString(), hold_expires_at: null }).eq("id", id).then(function (r) { done(r, "Finished and paid"); }); }
+  function noShow(id) { sb.from("fc_bookings").update({ status: "no_show", hold_expires_at: null }).eq("id", id).then(function (r) { done(r, "Marked as didn't show"); }); }
+  function swap(id) {
+    var b = byId(id); if (!b) return;
+    var name = prompt("New player's name (replaces " + b.name + "):"); if (!name || name.trim().length < 2) return;
+    var phone = prompt("New player's phone number:"); if (!phone || phone.replace(/[^0-9]/g, "").length < 8) { toast("Enter a full phone number"); return; }
+    var ph = phone.replace(/[^0-9+]/g, ""); if (ph.replace(/[^0-9]/g, "").length === 8) ph = "+973" + ph;
+    sb.from("fc_bookings").update({ name: name.trim(), phone: ph, status: "booked", hold_expires_at: null, note: ((b.note ? b.note + " | " : "") + "Swapped from " + b.name + " " + b.phone).slice(0, 300) }).eq("id", id).then(function (r) { done(r, "Swapped to " + name.trim()); });
   }
-  function shot(path) {
-    sb.storage.from("fc-payments").createSignedUrl(path, 120).then(function (r) { if (r.data) window.open(r.data.signedUrl, "_blank"); else toast("Screenshot not found"); });
+  function removeShots(list) { var paths = list.filter(Boolean); if (paths.length) sb.storage.from("fc-payments").remove(paths).then(function () {}); }
+  function del(id) {
+    var b = byId(id); if (!b) return;
+    if (!confirm("Delete " + b.name + "'s booking? The times become free and " + bd(b.amount_fils) + " is removed from the total. This cannot be undone.")) return;
+    removeShots([b.screenshot_path]);
+    sb.from("fc_bookings").delete().eq("id", id).then(function (r) { done(r, "Booking deleted"); });
   }
+  function resetAll() {
+    if (!confirm("Delete ALL " + rows.length + " bookings and reset the total money to 0? This cannot be undone.")) return;
+    if (prompt("Type RESET to confirm") !== "RESET") { toast("Not reset"); return; }
+    removeShots(rows.map(function (b) { return b.screenshot_path; }));
+    sb.from("fc_bookings").delete().not("id", "is", null).then(function (r) { done(r, "Everything was reset"); });
+  }
+  $("resetBtn").addEventListener("click", resetAll);
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]"); if (!b) return;
-    if (b.dataset.act === "shot") shot(b.dataset.path);
-    else if (b.dataset.act === "cancelled" && !confirm("Cancel this booking? The times become free.")) return;
-    else act(b.dataset.id, b.dataset.act);
+    ({ finish: finish, noshow: noShow, swap: swap, del: del })[b.dataset.act](b.dataset.id);
   });
   function buttons(b) {
-    var o = "";
-    if (b.status === "booked") o += '<button class="btn btn--sm" data-act="checked_in" data-id="' + b.id + '">Arrived</button> ';
-    if (b.status === "booked" || b.status === "checked_in") o += '<button class="btn btn--ghost btn--sm" data-act="completed" data-id="' + b.id + '">Finished</button> ';
-    if (b.status === "booked") o += '<button class="btn btn--ghost btn--sm" data-act="no_show" data-id="' + b.id + '">No-show</button> ';
-    if (!b.paid && (b.status === "booked" || b.status === "pending_payment")) o += '<button class="btn btn--ghost btn--sm" data-act="paid" data-id="' + b.id + '">Mark paid</button> ';
-    if (active(b)) o += '<button class="btn btn--ghost btn--sm" data-act="cancelled" data-id="' + b.id + '">Cancel</button> ';
-    if (b.screenshot_path) o += '<button class="btn btn--ghost btn--sm" data-act="shot" data-path="' + esc(b.screenshot_path) + '">Screenshot</button>';
+    var id = ' data-id="' + b.id + '"', o = "";
+    if (b.status !== "completed") o += '<button class="btn btn--sm"' + ' data-act="finish"' + id + ">Finished</button> ";
+    if (b.status !== "no_show" && b.status !== "completed") o += '<button class="btn btn--ghost btn--sm" data-act="noshow"' + id + ">Didn't show</button> ";
+    o += '<button class="btn btn--ghost btn--sm" data-act="swap"' + id + ">Swap person</button> ";
+    o += '<button class="btn btn--ghost btn--sm" data-act="del"' + id + ' style="color:var(--color-pink)">Delete</button>';
     return o;
   }
 
@@ -77,8 +91,7 @@
     today.forEach(function (b) { slotsOf(b).forEach(function (s) { if (s.slot_date === S.event_date) sess.push({ b: b, t: s.slot_time }); }); });
     sess.sort(function (a, c) { return a.t.localeCompare(c.t); });
     var money = today.filter(function (b) { return b.paid; }).reduce(function (a, b) { return a + b.amount_fils; }, 0);
-    var cash = today.filter(function (b) { return !b.paid && b.method === "cash" && b.status !== "pending_payment"; }).reduce(function (a, b) { return a + b.amount_fils; }, 0);
-    $("stats").innerHTML = stat(today.filter(active).length, "Active bookings") + stat(sess.length, "Sessions booked") + stat(bd(money), "Paid (Benefit + marked)") + stat(bd(cash), "Cash to collect") + stat(rows.filter(function (b) { return b.status === "no_show"; }).length, "No-shows");
+    $("stats").innerHTML = stat(bd(money), "Total money") + stat(today.filter(active).length, "Waiting to play") + stat(rows.filter(function (b) { return b.status === "completed"; }).length, "Finished") + stat(rows.filter(function (b) { return b.status === "no_show"; }).length, "Didn't show") + stat(sess.length, "Matches booked");
     var live = sess.filter(function (x) { return x.b.status !== "completed" && x.b.status !== "no_show" && (!n || S.event_date >= n.date) && (S.event_date > n.date || mins(x.t) + S.slot_minutes > n.min - 1); }).slice(0, 12);
     if (!live.length) { $("nowList").innerHTML = '<p class="muted">No upcoming sessions.</p>'; return; }
     $("nowList").innerHTML = live.map(function (x) {

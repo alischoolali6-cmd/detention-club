@@ -37,9 +37,10 @@
     <div id="p_all" hidden>
       <div style="display:flex;gap:var(--space-sm);flex-wrap:wrap;align-items:end;margin:var(--space-sm) 0">
         <label class="field">Search<input id="q" placeholder="name, phone or code"></label>
-        <label class="field">Show<select id="fStatus"><option value="">All</option><option value="booked">Booked</option><option value="pending_payment">Waiting for payment</option><option value="checked_in">Checked in</option><option value="completed">Finished</option><option value="no_show">Missed</option><option value="cancelled">Cancelled</option><option value="expired">Expired</option></select></label>
+        <label class="field">Show<select id="fStatus"><option value="">All</option><option value="booked">Booked</option><option value="pending_payment">Waiting for payment</option><option value="checked_in">Checked in</option><option value="completed">Finished</option><option value="no_show">Didn't show</option><option value="cancelled">Cancelled</option><option value="expired">Expired</option></select></label>
       </div>
       <div style="overflow:auto"><table class="t" id="allTable"></table></div>
+      <div class="form-card" style="margin-top:var(--space-lg);max-width:34rem"><b>Reset everything</b><p class="muted">Deletes every booking and sets the total money back to 0. Use it after testing.</p><button class="btn btn--ghost btn--sm" id="resetBtn" style="color:var(--color-pink)">Delete all bookings</button></div>
     </div>
 
     <div id="p_add" hidden>
