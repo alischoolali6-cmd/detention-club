@@ -261,7 +261,7 @@ begin
     'date', (select slot_date from fc_booking_slots where booking_id = b.id limit 1));
 end $$;
 
--- Customers can cancel their own booking (phone number + the name they booked with)
+-- Customers can cancel their own CASH booking (phone number + the name they booked with). Benefit: no refund, no cancel.
 alter table fc_bookings add column if not exists cancelled_at timestamptz;
 alter table fc_bookings add column if not exists cancelled_by text;
 
@@ -279,7 +279,7 @@ begin
     ) order by b.created_at desc)
     from fc_bookings b
     where right(regexp_replace(b.phone, '[^0-9]', '', 'g'), 8) = d
-      and b.status in ('booked','checked_in','completed','pending_payment')), '[]'::jsonb);
+      and b.status in ('booked','checked_in','completed','pending_payment','cancelled')), '[]'::jsonb);
 end $$;
 
 create or replace function fc_cancel_booking(p_id uuid, p_phone text, p_name text) returns jsonb
@@ -293,7 +293,8 @@ begin
   if lower(split_part(trim(b.name), ' ', 1)) <> lower(split_part(trim(coalesce(p_name,'')), ' ', 1)) then
     raise exception 'The name does not match the booking.';
   end if;
-  if b.status not in ('booked','pending_payment') then raise exception 'This booking cannot be cancelled now.'; end if;
+  if b.method <> 'cash' then raise exception 'Benefit bookings cannot be cancelled. There is no refund.'; end if;
+  if b.status <> 'booked' or b.paid then raise exception 'This booking cannot be cancelled now.'; end if;
   if exists (select 1 from fc_booking_slots sl where sl.booking_id = b.id and fc_is_past(sl.slot_date, sl.slot_time)) then
     raise exception 'Your time has already started, so it cannot be cancelled.';
   end if;

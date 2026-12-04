@@ -260,18 +260,17 @@
       var list = r.data || [];
       if (r.error || !list.length) { $("findErr").textContent = "We could not find a booking with that phone number."; return; }
       $("findResult").innerHTML = list.map(function (b) {
-        var canCancel = b.status === "booked" || b.status === "pending_payment";
+        var canCancel = b.method === "cash" && b.status === "booked" && !b.paid;
         return '<div class="form-card" style="max-width:30rem;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>' + esc(b.name) + '</b><span class="status ' + (b.status === "booked" || b.status === "checked_in" ? "ready" : "received") + '">' + esc(STATUS[b.status] || b.status) + "</span></div><p>" + (b.method === "cash" ? "Cash" : "Benefit") + " · " + bd(b.amount_fils) + (b.paid ? " · paid" : "") + '</p><ul class="items-list">' +
           (b.slots || []).map(function (t) { return "<li><span>" + esc(longDate(b.date)) + "</span><span><b>" + esc(range(t)) + "</b></span></li>"; }).join("") + "</ul>" +
-          (canCancel ? '<button type="button" class="btn btn--ghost btn--sm" data-cancel="' + esc(b.id) + '" data-paid="' + (b.paid ? 1 : 0) + '" style="margin-top:8px">Cancel this booking</button>' : "") + "</div>";
+          (canCancel ? '<button type="button" class="btn btn--ghost btn--sm" data-cancel="' + esc(b.id) + '" data-paid="' + (b.paid ? 1 : 0) + '" style="margin-top:8px">Cancel this booking</button>' : (b.method === "benefit" && b.status === "booked" ? '<p class="stock-note" style="margin-top:8px">Benefit bookings cannot be cancelled (no refund).</p>' : "")) + "</div>";
       }).join("");
     });
   }
   $("findForm").addEventListener("submit", function (e) { e.preventDefault(); findBookings(); });
   $("findResult").addEventListener("click", function (e) {
     var btn = e.target.closest("[data-cancel]"); if (!btn) return;
-    var warn = btn.dataset.paid === "1" ? "\n\nYou paid by Benefit. Please talk to us at the stall about your money." : "";
-    if (!confirm("Cancel this booking? Your time will be given to someone else." + warn)) return;
+    if (!confirm("Cancel this booking? Your time will be given to someone else.")) return;
     var name = prompt("To confirm, type the name you booked with:"); if (!name) return;
     btn.disabled = true; btn.textContent = "Cancelling…";
     DC.sb.rpc("fc_cancel_booking", { p_id: btn.dataset.cancel, p_phone: $("findPhone").value, p_name: name }).then(function (r) {
