@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Book FC 27 — Detention Club PlayStation Corner</title>
-<meta name="description" content="Book an FC 27 match at the Detention Club PlayStation corner at Bahrain National Day, Quest School. 500 fils per match. Pay cash or Benefit.">
+<meta name="description" content="Book a 6-minute FC 27 match at the Detention Club PlayStation corner at Bahrain National Day, Quest School. 500 fils per match. Pay cash or Benefit.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,39 +18,68 @@
 
   <div id="notReady" class="notice" hidden style="margin-top:var(--space-lg)">Online booking opens soon. You can also walk up to the PlayStation corner and play at the stall: 500 fils per match.</div>
 
+  <section class="fc-good" aria-label="Good to know">
+    <h2>Good to know</h2>
+    <ul class="fc-rules">
+      <li>Each match is <b>6 minutes</b> long and costs <b id="rulePrice">500 fils</b>.</li>
+      <li>Open from <b id="ruleHours">8:00 AM to 2:00 PM</b> on <b id="ruleDate">15 December 2026</b>, at Quest School.</li>
+      <li>Please arrive on time. If you are more than <b>2 minutes</b> late, other people can take your spot.</li>
+      <li>Pay by cash at the stall, or by Benefit with a screenshot. Benefit payments are checked automatically.</li>
+      <li>Your payment screenshot is used only to check your payment and is deleted after the event.</li>
+    </ul>
+  </section>
+
   <!-- ===== BOOKING FORM ===== -->
   <div id="formArea" hidden>
-    <section class="fc-step" aria-label="Choose your times">
-      <h2>1. Choose your times</h2>
+    <ol class="fc-bar" id="stepBar" aria-label="Booking steps">
+      <li data-s="1" class="is-on"><b>1</b>Time</li><li data-s="2"><b>2</b>Details</li><li data-s="3"><b>3</b>Payment</li><li data-s="4"><b>4</b>Confirm</li>
+    </ol>
+
+    <section class="fc-step" data-step="1" aria-label="Choose your times">
+      <h2>Choose your times</h2>
       <p class="muted" id="slotHelp">Tap the times you want.</p>
       <div class="fc-legend"><span><i class="lg lg--free"></i>Free</span><span><i class="lg lg--sel"></i>Your pick</span><span><i class="lg lg--taken"></i>Taken</span></div>
       <div class="fc-slots" id="slotGrid" role="group" aria-label="Available times"></div>
       <div class="fc-summary" id="summary" aria-live="polite">No time selected yet.</div>
+      <div class="fc-nav"><button type="button" class="btn btn--block" id="next1">Next</button></div>
     </section>
 
-    <section class="fc-step" aria-label="Your details">
-      <h2>2. Your details</h2>
+    <section class="fc-step" data-step="2" hidden aria-label="Your details">
+      <h2>Your details</h2>
       <div class="form-card form-grid">
         <label class="field">Your name<input id="fName" autocomplete="name" maxlength="60"></label>
         <div class="field"><span>Phone number</span>
           <div class="phone-row"><select id="fCC" aria-label="Country code"></select><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="e.g. 3XXX XXXX" maxlength="15" aria-label="Phone number"></div></div>
+        <p class="err" id="err2" role="alert"></p>
       </div>
+      <div class="fc-nav"><button type="button" class="btn btn--ghost" data-back="1">Back</button><button type="button" class="btn" id="next2">Next</button></div>
     </section>
 
-    <section class="fc-step" aria-label="Payment">
-      <h2>3. How will you pay?</h2>
+    <section class="fc-step" data-step="3" hidden aria-label="Payment">
+      <h2>How will you pay?</h2>
+      <div class="fc-summary" data-sum></div>
       <div class="fc-pay" role="radiogroup" aria-label="Payment method">
         <label class="fc-pay__opt" id="optCash"><input type="radio" name="method" value="cash"><span><b>Cash</b><small>Pay at the stall when you arrive</small></span></label>
         <label class="fc-pay__opt" id="optBenefit"><input type="radio" name="method" value="benefit"><span><b>Benefit</b><small>Pay now and upload a screenshot</small></span></label>
       </div>
+      <div class="fc-nav"><button type="button" class="btn btn--ghost" data-back="2">Back</button></div>
+    </section>
 
-      <div class="form-card" id="cashPanel" hidden style="margin-top:var(--space-md)">
+    <section class="fc-step" data-step="cash" hidden aria-label="Pay with cash">
+      <h2>Pay with cash</h2>
+      <div class="fc-summary" data-sum></div>
+      <div class="form-card" id="cashPanel">
         <label class="check"><input type="checkbox" id="cashAgree"><span id="cashText"></span></label>
         <p class="err" id="cashErr" role="alert"></p>
         <button class="btn btn--block" id="cashBtn" style="margin-top:var(--space-sm)">Book my sessions</button>
       </div>
+      <div class="fc-nav"><button type="button" class="btn btn--ghost" data-back="3">Back</button></div>
+    </section>
 
-      <div class="form-card" id="benefitPanel" hidden style="margin-top:var(--space-md);display:grid;gap:var(--space-md)">
+    <section class="fc-step" data-step="benefit" hidden aria-label="Pay with Benefit">
+      <h2>Pay with Benefit</h2>
+      <div class="fc-summary" data-sum></div>
+      <div class="form-card" id="benefitPanel" style="display:grid;gap:var(--space-md)">
         <div id="payBox">
           <p><b>Pay exactly <span id="payAmount"></span></b> by Benefit to this account:</p>
           <div class="fc-iban"><div><small>IBAN</small><code id="ibanText"></code></div><button type="button" class="btn btn--ghost btn--sm" id="copyIban">Copy</button></div>
@@ -60,7 +89,6 @@
         <p class="err" id="benefitErr" role="alert"></p>
         <button class="btn btn--block" id="holdBtn">Hold my times and continue to payment</button>
 
-        <!-- phase B: after the times are held -->
         <div id="uploadBox" hidden style="display:grid;gap:var(--space-md)">
           <div class="notice" id="holdNotice"></div>
           <div class="notice blue">Pay exactly <b id="payAmount2"></b> to the IBAN above, then upload the screenshot of the payment <b>taken within 30 minutes of paying</b>. It must show the amount, the IBAN, and the date and time.</div>
@@ -71,6 +99,7 @@
           <button class="btn btn--block" id="okBtn" disabled>OK, check my payment</button>
         </div>
       </div>
+      <div class="fc-nav"><button type="button" class="btn btn--ghost" data-back="3" id="backBen">Back</button></div>
     </section>
   </div>
 
@@ -98,16 +127,6 @@
     <div id="findResult" style="margin-top:var(--space-md)"></div>
   </section>
 
-  <section class="fc-step" aria-label="Rules">
-    <h2>Good to know</h2>
-    <ul class="fc-rules">
-      <li>One match costs <b id="rulePrice">500 fils</b>.</li>
-      <li>Open from <b id="ruleHours">8:00 AM to 2:00 PM</b> on <b id="ruleDate">15 December 2026</b>, at Quest School.</li>
-      <li>Please arrive on time. If you are more than <b>2 minutes</b> late, other people can take your spot.</li>
-      <li>Pay by cash at the stall, or by Benefit with a screenshot. Benefit payments are checked automatically.</li>
-      <li>Your payment screenshot is used only to check your payment and is deleted after the event.</li>
-    </ul>
-  </section>
 </main>
 
 <div id="chrome-footer"></div>

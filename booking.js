@@ -1,4 +1,4 @@
-/* FC 27 booking page: pick 10-minute sessions, pay cash or Benefit (screenshot checked by Claude on the server). */
+/* FC 27 booking page: pick match times (6-minute matches), pay cash or Benefit (screenshot checked by Claude on the server). */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
@@ -51,7 +51,7 @@
   function showNotReady() { $("notReady").hidden = false; $("formArea").hidden = true; $("fcChips").innerHTML = ""; }
 
   function fillStatic() {
-    var chips = [longDate(cfg.event_date), fmt12(cfg.start_time) + " – " + fmt12(cfg.end_time), bd(cfg.price_fils).replace(/^0\.5.*/, "500 fils") + " per match", "Quest School"];
+    var chips = [longDate(cfg.event_date), "6-minute matches", fmt12(cfg.start_time) + " – " + fmt12(cfg.end_time), bd(cfg.price_fils).replace(/^0\.5.*/, "500 fils") + " per match", "Quest School"];
     $("fcChips").innerHTML = chips.map(function (c) { return '<span class="fc-chip">' + esc(c) + "</span>"; }).join("");
     $("rulePrice").textContent = cfg.price_fils < 1000 ? cfg.price_fils + " fils" : bd(cfg.price_fils);
     $("ruleHours").textContent = fmt12(cfg.start_time) + " to " + fmt12(cfg.end_time); $("ruleDate").textContent = longDate(cfg.event_date);
@@ -75,7 +75,8 @@
         "<b>" + hhmm(s.time) + "</b><small>" + ampm(s.time) + "</small></button>";
     }).join("");
     var n = selected.length;
-    $("summary").innerHTML = n ? "<b>" + n + " session" + (n > 1 ? "s" : "") + "</b> selected · " + selected.map(range).join(", ") + " · <b>" + bd(amount()) + "</b>" : "No time selected yet.";
+    var sum = n ? "<b>" + n + " match" + (n > 1 ? "es" : "") + "</b> · " + selected.map(range).join(", ") + " · <b>" + bd(amount()) + "</b>" : "No time selected yet.";
+    $("summary").innerHTML = sum; document.querySelectorAll("[data-sum]").forEach(function (x) { x.innerHTML = sum; });
     $("payAmount").textContent = bd(amount()); $("payAmount2").textContent = bd(hold ? hold.amount_fils : amount());
   }
   $("slotGrid").addEventListener("click", function (e) {
@@ -88,10 +89,26 @@
   function startPolling() { clearInterval(pollT); pollT = setInterval(function () { if (!hold && $("doneArea").hidden && ready() && cfg) loadSlots(); }, 30000); }
 
   /* ---------- payment method ---------- */
+  /* ---------- steps ---------- */
+  function go(step) {
+    document.querySelectorAll("#formArea [data-step]").forEach(function (x) { x.hidden = x.dataset.step !== String(step); });
+    var n = step === "cash" || step === "benefit" ? 4 : +step;
+    document.querySelectorAll("#stepBar li").forEach(function (li) { var k = +li.dataset.s; li.className = k < n ? "is-done" : k === n ? "is-on" : ""; });
+    $("formArea").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("next1").addEventListener("click", function () { if (!selected.length) { toast("Pick at least one time first."); return; } go(2); });
+  $("next2").addEventListener("click", function () {
+    $("err2").textContent = "";
+    if ($("fName").value.trim().length < 2) { $("err2").textContent = "Please enter your name."; return; }
+    if ($("fPhone").value.replace(/[^0-9]/g, "").length < 6) { $("err2").textContent = "Please enter your phone number."; return; }
+    go(3);
+  });
+  document.querySelectorAll("[data-back]").forEach(function (b) { b.addEventListener("click", function () { if (!hold) go(b.dataset.back); }); });
   document.querySelectorAll('input[name="method"]').forEach(function (r) {
-    r.addEventListener("change", function () {
-      $("cashPanel").hidden = method() !== "cash"; $("benefitPanel").hidden = method() !== "benefit";
-      if (method() === "benefit") $("payAmount").textContent = bd(amount());
+    r.addEventListener("click", function () {
+      if (r.disabled) return;
+      go(r.value);
+      if (r.value === "benefit") $("payAmount").textContent = bd(amount());
     });
   });
   $("copyIban").addEventListener("click", function () {
@@ -138,10 +155,9 @@
   function enterPaying(h) {
     hold = h; selected = h.slots.slice();
     $("formArea").hidden = false; $("doneArea").hidden = true;
-    var r = document.querySelector('input[name="method"][value="benefit"]'); r.checked = true; $("cashPanel").hidden = true; $("benefitPanel").hidden = false;
+    var r = document.querySelector('input[name="method"][value="benefit"]'); r.checked = true; go("benefit"); $("backBen").hidden = true;
     $("holdBtn").hidden = true; $("benefitAgree").checked = true; $("benefitAgree").disabled = true; $("benefitText").parentElement.hidden = true;
     $("uploadBox").hidden = false; lockForm(true); renderSlots(); tick(); clearInterval(timerT); timerT = setInterval(tick, 1000);
-    $("uploadBox").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   function lockForm(on) { ["fName", "fPhone", "fCC"].forEach(function (id) { $(id).disabled = on; }); document.querySelectorAll('input[name="method"]').forEach(function (x) { x.disabled = on || (x.value === "cash" ? !cfg.cash_enabled : !cfg.benefit_enabled); }); }
   function tick() {
@@ -152,7 +168,7 @@
   }
   function expired() {
     clearInterval(timerT); try { localStorage.removeItem(KEY); } catch (e) {}
-    hold = null; shot = null; lockForm(false); $("uploadBox").hidden = true; $("holdBtn").hidden = false; $("benefitAgree").disabled = false; $("benefitAgree").checked = false; $("benefitText").parentElement.hidden = false;
+    hold = null; shot = null; lockForm(false); $("uploadBox").hidden = true; $("backBen").hidden = false; $("holdBtn").hidden = false; $("benefitAgree").disabled = false; $("benefitAgree").checked = false; $("benefitText").parentElement.hidden = false;
     $("benefitErr").textContent = "Your held times ran out. Please pick your times again."; $("shotFile").value = ""; $("shotPreview").hidden = true; $("okBtn").disabled = true;
     loadSlots();
   }
@@ -217,7 +233,7 @@
   $("copyCode").addEventListener("click", function () { (navigator.clipboard ? navigator.clipboard.writeText($("doneCode").textContent) : Promise.reject()).then(function () { $("copyCode").textContent = "Copied ✓"; }, function () {}); });
   $("newBooking").addEventListener("click", function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
-    selected = []; hold = null; $("doneArea").hidden = true; $("formArea").hidden = false; $("copyCode").textContent = "Copy code";
+    selected = []; hold = null; $("doneArea").hidden = true; $("formArea").hidden = false; $("backBen").hidden = false; go(1); $("copyCode").textContent = "Copy code";
     $("cashAgree").checked = false; $("benefitAgree").checked = false; loadSlots();
   });
 

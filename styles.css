@@ -550,3 +550,14 @@ html[data-booking="on"] a.btn[data-fc]{ display:inline-flex; }
 .fc-iban code{ display:block; font-family:var(--font-outlier); font-size:var(--text-md); font-weight:700; overflow-wrap:anywhere; }
 .fc-rules{ margin:0; padding-left:1.2rem; display:grid; gap:6px; }
 .fc-done .actions{ display:flex; gap:var(--space-sm); flex-wrap:wrap; }
+.fc-bar{ list-style:none; margin:var(--space-lg) 0 0; padding:0; display:grid; grid-template-columns:repeat(4,1fr); gap:6px; counter-reset:none; }
+.fc-bar li{ display:flex; flex-direction:column; align-items:center; gap:4px; font-size:var(--text-xs); font-weight:800; color:var(--color-muted); text-align:center; }
+.fc-bar li b{ width:34px; height:34px; display:grid; place-items:center; border:var(--border-w) solid var(--color-ink); border-radius:50%; background:var(--color-paper); color:var(--color-ink); font-size:var(--text-sm); }
+.fc-bar li.is-on{ color:var(--color-ink); } .fc-bar li.is-on b{ background:var(--color-orange); color:var(--color-orange-ink); box-shadow:2px 2px 0 var(--color-ink); }
+.fc-bar li.is-done b{ background:var(--color-lime); }
+.fc-step[data-step]{ margin-top:var(--space-lg); }
+.fc-nav{ display:flex; gap:var(--space-sm); margin-top:var(--space-sm); }
+.fc-nav .btn{ flex:1; justify-content:center; }
+.fc-good{ margin-top:var(--space-lg); border:var(--border-w) solid var(--color-ink); border-radius:var(--radius-card); background:var(--color-paper-2); padding:var(--space-md) var(--space-lg); }
+.fc-good h2{ font-size:var(--text-lg); margin-bottom:var(--space-xs); }
+#formArea{ scroll-margin-top:96px; }
