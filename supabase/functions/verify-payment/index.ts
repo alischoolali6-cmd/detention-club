@@ -142,11 +142,13 @@ export async function callAnthropic({ apiKey, model, mediaType, base64, expected
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
-      model, max_tokens: 700, system: SYSTEM_PROMPT,
-      tools: [RECEIPT_TOOL], tool_choice: { type: "tool", name: "report_receipt" },
+      model, max_tokens: 4000, system: SYSTEM_PROMPT,
+      // "auto" works on every current model (forcing a tool fails when thinking is on, e.g. Haiku 5.5 / Opus 5.5)
+      tools: [RECEIPT_TOOL], tool_choice: { type: "auto" },
+      ...(/haiku-4-5|sonnet-4-5|-3-/.test(model) ? {} : { output_config: { effort: "low" } }),
       messages: [{ role: "user", content: [
         { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
-        { type: "text", text: expected + "Read this payment screenshot and report it with the report_receipt tool." },
+        { type: "text", text: expected + "Read this payment screenshot and report it by calling the report_receipt tool. You must call the tool." },
       ] }],
     }),
   });
@@ -157,6 +159,7 @@ export async function callAnthropic({ apiKey, model, mediaType, base64, expected
     throw err;
   }
   const data = await res.json();
+  if (data.stop_reason === "refusal") throw new Error("anthropic_refusal");
   const block = (data.content || []).find((b) => b.type === "tool_use" && b.name === "report_receipt");
   if (!block || !block.input) throw new Error("anthropic_no_tool_result");
   return block.input;
