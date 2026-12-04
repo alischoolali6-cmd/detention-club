@@ -145,6 +145,11 @@
       if (r.error) $("sErr").textContent = r.error.message; else { toast("Saved"); load(); }
     });
   });
+  $("pwBtn").addEventListener("click", function () {
+    var v = $("pw1").value; $("pwErr").textContent = "";
+    if (v.length < 6) { $("pwErr").textContent = "Use at least 6 characters."; return; }
+    sb.auth.updateUser({ password: v }).then(function (r) { if (r.error) $("pwErr").textContent = r.error.message; else { $("pw1").value = ""; toast("Password changed"); } });
+  });
   $("tBtn").addEventListener("click", function () {
     var f = $("tFile").files[0]; if (!f) { toast("Choose a screenshot first"); return; }
     var rd = new FileReader(); $("tOut").textContent = "Checking…";

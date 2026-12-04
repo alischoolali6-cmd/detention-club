@@ -75,6 +75,12 @@
         <button class="btn" id="sBtn">Save settings</button>
       </div>
       <div class="form-card form-grid" style="max-width:38rem;margin-top:var(--space-lg)">
+        <h3>Change my password</h3>
+        <label class="field">New password (at least 6 characters)<input id="pw1" type="password" autocomplete="new-password"></label>
+        <p class="err" id="pwErr" role="alert"></p>
+        <button class="btn btn--ghost" id="pwBtn">Change password</button>
+      </div>
+      <div class="form-card form-grid" style="max-width:38rem;margin-top:var(--space-lg)">
         <h3>Test the payment checker</h3>
         <p class="muted">Upload a screenshot of a real 500 fils Benefit payment. Nothing is booked; you just see what the checker says.</p>
         <input type="file" id="tFile" accept="image/*">
