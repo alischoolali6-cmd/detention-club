@@ -5,7 +5,7 @@
 // Rules a screenshot must pass (all of them):
 //   1. it is a completed payment confirmation (not an entry page, QR page or pending screen)
 //   2. it looks genuine (not edited, not a photo of another screen)
-//   3. the amount is exactly the booking total (500 fils per session)
+//   3. the amount is exactly the booking total (500 fils x number of sessions, e.g. 4 sessions = 2.000 BD)
 //   4. it was paid to our IBAN
 //   5. it was paid within the last 30 minutes (Bahrain time)
 //   6. it has not been used for another booking
@@ -136,7 +136,8 @@ export const SYSTEM_PROMPT =
   "A payment entry page, a QR code page, an amount keypad, a 'pending' page or a bank statement list is NOT a payment confirmation. " +
   "Always answer by calling the report_receipt tool.";
 
-export async function callAnthropic({ apiKey, model, mediaType, base64, fetchImpl }) {
+export async function callAnthropic({ apiKey, model, mediaType, base64, expectedFils, fetchImpl }) {
+  const expected = expectedFils ? "This customer booked and must have paid EXACTLY " + bd(expectedFils) + " (" + (Number(expectedFils) / 1000) + " BHD). Not less and not more. Still report the amount exactly as it appears in the image, even if it is different. " : "";
   const res = await (fetchImpl || fetch)("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
@@ -145,7 +146,7 @@ export async function callAnthropic({ apiKey, model, mediaType, base64, fetchImp
       tools: [RECEIPT_TOOL], tool_choice: { type: "tool", name: "report_receipt" },
       messages: [{ role: "user", content: [
         { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
-        { type: "text", text: "Read this payment screenshot and report it with the report_receipt tool." },
+        { type: "text", text: expected + "Read this payment screenshot and report it with the report_receipt tool." },
       ] }],
     }),
   });
@@ -188,7 +189,7 @@ export async function handleRequest(body, deps) {
     if (!(await deps.isAdmin())) return { ok: false, error: "forbidden", message: "Admin only." };
     const expectedFils = Number(body.expected_fils) || settings.price_fils;
     let ex;
-    try { ex = await deps.extract({ mediaType: img.mediaType, base64: img.b64 }); }
+    try { ex = await deps.extract({ mediaType: img.mediaType, base64: img.b64, expectedFils }); }
     catch (e) { return { ok: false, error: "checker_unavailable", message: String(e.message || e) }; }
     const verdict = evaluate(ex, { expectedFils, expectedIban: settings.iban, nowMs: now, windowMin: settings.pay_window_minutes || 30, duplicate: false });
     return { ok: verdict.ok, dry_run: true, extraction: ex, checks: verdict.checks, age_minutes: verdict.age };
@@ -222,7 +223,7 @@ export async function handleRequest(body, deps) {
   }
 
   let ex;
-  try { ex = await deps.extract({ mediaType: img.mediaType, base64: img.b64 }); }
+  try { ex = await deps.extract({ mediaType: img.mediaType, base64: img.b64, expectedFils: booking.amount_fils }); }
   catch (e) {
     await deps.recordAttempt({ booking, aiCalled: false, passed: false, reasons: ["checker_error: " + String(e.message || e).slice(0, 120)], extraction: null, path, hash });
     return { ok: false, error: "checker_unavailable", message: "Our payment checker is not available right now. Your spot is still held for a few minutes. Please show your screenshot to our staff at the stall, or choose cash." };
@@ -317,9 +318,9 @@ if (typeof Deno !== "undefined" && Deno.serve) {
           if (error) return { ok: false, duplicate: error.code === "23505" };
           return { ok: !!(data && data.length) };
         },
-        async extract({ mediaType, base64 }) {
+        async extract({ mediaType, base64, expectedFils }) {
           if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
-          return await callAnthropic({ apiKey, model, mediaType, base64 });
+          return await callAnthropic({ apiKey, model, mediaType, base64, expectedFils });
         },
       };
       return json(await handleRequest(body, deps));
