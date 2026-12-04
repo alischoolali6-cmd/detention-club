@@ -120,9 +120,9 @@
   /* ---- Views ---- */
   function loadViews() {
     var since = new Date(Date.now() - 30 * 864e5).toISOString();
-    sb.from("page_views").select("visitor_id,path,device,created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(5000).then(function (r) {
+    sb.from("page_views").select("visitor_id,path,device,at").gte("at", since).order("at", { ascending: false }).limit(5000).then(function (r) {
       var v = r.data || [], uniq = {}, days = {}, paths = {};
-      v.forEach(function (x) { uniq[x.visitor_id] = 1; var d = x.created_at.slice(0, 10); days[d] = (days[d] || 0) + 1; paths[x.path] = (paths[x.path] || 0) + 1; });
+      v.forEach(function (x) { uniq[x.visitor_id] = 1; var d = x.at.slice(0, 10); days[d] = (days[d] || 0) + 1; paths[x.path] = (paths[x.path] || 0) + 1; });
       var today = new Date().toISOString().slice(0, 10);
       $("viewStats").innerHTML = stat(v.length, "Views (30 days)") + stat(Object.keys(uniq).length, "Visitors") + stat(days[today] || 0, "Views today") + stat(paths["/book.html"] || paths["/detention-club/book.html"] || 0, "Booking page views");
       $("viewTable").innerHTML = "<tr><th>Day</th><th>Views</th></tr>" + Object.keys(days).sort().reverse().map(function (d) { return "<tr><td>" + d + "</td><td>" + days[d] + "</td></tr>"; }).join("");
