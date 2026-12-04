@@ -8,6 +8,13 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 2600); }
   function bd(f) { return (f / 1000).toFixed(3) + " BD"; }
+  /* Money actually received: a Benefit customer who sent more than the booking total counts at what they sent */
+  function paidFils(b) {
+    var a = b.amount_fils || 0, i = b.payment_info;
+    if (b.paid && b.method === "benefit" && i && i.amount_bhd != null && !isNaN(Number(i.amount_bhd))) a = Math.max(a, Math.round(Number(i.amount_bhd) * 1000));
+    return a;
+  }
+  function extraTxt(b) { var x = paidFils(b) - (b.amount_fils || 0); return x > 0 ? " (+" + bd(x) + " extra)" : ""; }
   function h12(t) { var p = t.split(":"), h = +p[0]; return (h % 12 || 12) + ":" + p[1] + " " + (h >= 12 ? "PM" : "AM"); }
   function bhNow() { var d = new Date(Date.now() + 3 * 3600e3); return { date: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; }
   function mins(t) { var p = t.split(":"); return +p[0] * 60 + +p[1]; }
@@ -60,7 +67,7 @@
   function removeShots(list) { var paths = list.filter(Boolean); if (paths.length) sb.storage.from("fc-payments").remove(paths).then(function () {}); }
   function del(id) {
     var b = byId(id); if (!b) return;
-    if (!confirm("Delete " + b.name + "'s booking? The times become free and " + bd(b.amount_fils) + " is removed from the total. This cannot be undone.")) return;
+    if (!confirm("Delete " + b.name + "'s booking? The times become free and " + bd(b.paid ? paidFils(b) : b.amount_fils) + " is removed from the total. This cannot be undone.")) return;
     removeShots([b.screenshot_path]);
     sb.from("fc_bookings").delete().eq("id", id).then(function (r) { done(r, "Booking deleted"); });
   }
@@ -106,7 +113,7 @@
     var sess = [];
     today.forEach(function (b) { slotsOf(b).forEach(function (s) { if (s.slot_date === S.event_date) sess.push({ b: b, t: s.slot_time, st: s.slot_status }); }); });
     sess.sort(function (a, c) { return a.t.localeCompare(c.t); });
-    var money = today.filter(function (b) { return b.paid; }).reduce(function (a, b) { return a + b.amount_fils; }, 0);
+    var money = today.filter(function (b) { return b.paid; }).reduce(function (a, b) { return a + paidFils(b); }, 0);
     var cx = rows.filter(function (b) { return b.cancelled_by === "customer"; }).sort(function (a, c) { return String(c.cancelled_at).localeCompare(String(a.cancelled_at)); });
     $("cancelList").innerHTML = cx.length ? '<div class="notice" style="background:var(--color-pink);margin-top:var(--space-md)"><b>Cancelled by customer (' + cx.length + ")</b>" + cx.slice(0, 10).map(function (b) {
       return "<div>" + esc(b.name) + " · " + esc(b.phone) + " · " + slotsOf(b).map(function (s) { return h12(s.slot_time); }).join(", ") + " · " + (b.method === "cash" ? "Cash" : "Benefit" + (b.paid ? " (paid)" : "")) + " · <small>" + new Date(b.cancelled_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + "</small> — spot is free now</div>";
@@ -118,7 +125,7 @@
       var late = S.event_date === n.date && x.b.status === "booked" && n.min > mins(x.t) + S.grace_minutes && n.min < mins(x.t) + S.slot_minutes;
       var isNow = S.event_date === n.date && n.min >= mins(x.t) && n.min < mins(x.t) + S.slot_minutes;
       return '<div class="form-card" style="margin-bottom:8px;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;align-items:center;' + (late ? "background:var(--color-pink)" : isNow ? "background:var(--color-yellow)" : "") + '">' +
-        "<div><b>" + h12(x.t) + "</b> · " + esc(x.b.name) + " · " + esc(x.b.phone) + "<br><small>" + esc(x.b.code) + " · " + (x.b.method === "cash" ? "Cash" : "Benefit") + (x.b.paid ? " · PAID" : " · not paid") + " · " + LBL[x.b.status] + (late ? " · LATE (over " + S.grace_minutes + " min)" : isNow ? " · NOW" : "") + "</small></div><div>" + slotButtons(x.b, x.t) + "</div></div>";
+        "<div><b>" + h12(x.t) + "</b> · " + esc(x.b.name) + " · " + esc(x.b.phone) + "<br><small>" + esc(x.b.code) + " · " + (x.b.method === "cash" ? "Cash" : "Benefit") + (x.b.paid ? " · PAID" + extraTxt(x.b) : " · not paid") + " · " + LBL[x.b.status] + (late ? " · LATE (over " + S.grace_minutes + " min)" : isNow ? " · NOW" : "") + "</small></div><div>" + slotButtons(x.b, x.t) + "</div></div>";
     }).join("");
   }
   function stat(v, l) { return '<div class="stat"><b>' + v + "</b><span>" + l + "</span></div>"; }
@@ -128,7 +135,7 @@
     var q = $("q").value.trim().toLowerCase(), st = $("fStatus").value;
     var list = rows.filter(function (b) { return (!st || b.status === st) && (!q || (b.name + b.phone + b.code).toLowerCase().indexOf(q) > -1); });
     $("allTable").innerHTML = "<tr><th>Phone</th><th>Name</th><th>Times</th><th>Pay</th><th>Status</th><th></th></tr>" + list.map(function (b) {
-      return "<tr><td><b>" + esc(b.phone) + "</b></td><td>" + esc(b.name) + "<br><small>" + esc(b.code) + "</small></td><td>" + slotsOf(b).map(function (s) { return h12(s.slot_time) + (s.slot_status === "finished" ? " ✓" : s.slot_status === "early" ? " ✓ early" : s.slot_status === "no_show" ? " ✗" : ""); }).join(", ") + "</td><td>" + (b.method === "cash" ? "Cash" : "Benefit") + "<br><small>" + bd(b.amount_fils) + (b.paid ? " paid" : "") + "</small></td><td>" + (b.cancelled_by === "customer" ? "Cancelled by customer" : LBL[b.status]) + "</td><td>" + buttons(b) + "</td></tr>";
+      return "<tr><td><b>" + esc(b.phone) + "</b></td><td>" + esc(b.name) + "<br><small>" + esc(b.code) + "</small></td><td>" + slotsOf(b).map(function (s) { return h12(s.slot_time) + (s.slot_status === "finished" ? " ✓" : s.slot_status === "early" ? " ✓ early" : s.slot_status === "no_show" ? " ✗" : ""); }).join(", ") + "</td><td>" + (b.method === "cash" ? "Cash" : "Benefit") + "<br><small>" + (b.paid ? bd(paidFils(b)) + " paid" + extraTxt(b) : bd(b.amount_fils)) + "</small></td><td>" + (b.cancelled_by === "customer" ? "Cancelled by customer" : LBL[b.status]) + "</td><td>" + buttons(b) + "</td></tr>";
     }).join("") || "<tr><td>No bookings yet.</td></tr>";
   }
   $("q").addEventListener("input", drawAll); $("fStatus").addEventListener("change", drawAll);
