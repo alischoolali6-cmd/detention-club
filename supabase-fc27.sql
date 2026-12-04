@@ -261,6 +261,26 @@ begin
     'date', (select slot_date from fc_booking_slots where booking_id = b.id limit 1));
 end $$;
 
+-- Find my booking by phone number only (shows first letter of the name, times and status)
+create or replace function fc_lookup_phone(p_phone text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare d text := right(regexp_replace(coalesce(p_phone,''), '[^0-9]', '', 'g'), 8);
+begin
+  perform fc_expire_holds();
+  if length(d) < 8 then return '[]'::jsonb; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'name', left(b.name, 1) || '***', 'status', b.status, 'method', b.method, 'amount_fils', b.amount_fils, 'paid', b.paid,
+      'date', (select slot_date from fc_booking_slots where booking_id = b.id limit 1),
+      'slots', coalesce((select jsonb_agg(sl.slot_time order by sl.slot_time) from fc_booking_slots sl where sl.booking_id = b.id), '[]'::jsonb)
+    ) order by b.created_at desc)
+    from fc_bookings b
+    where right(regexp_replace(b.phone, '[^0-9]', '', 'g'), 8) = d
+      and b.status in ('booked','checked_in','completed','pending_payment')), '[]'::jsonb);
+end $$;
+revoke all on function fc_lookup_phone(text) from public;
+grant execute on function fc_lookup_phone(text) to anon, authenticated;
+
 -- ============ ADMIN ONLY ============
 create or replace function fc_admin_add_booking(p_name text, p_phone text, p_method text, p_slots text[], p_paid boolean, p_note text)
 returns jsonb

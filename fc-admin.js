@@ -94,8 +94,8 @@
   function drawAll() {
     var q = $("q").value.trim().toLowerCase(), st = $("fStatus").value;
     var list = rows.filter(function (b) { return (!st || b.status === st) && (!q || (b.name + b.phone + b.code).toLowerCase().indexOf(q) > -1); });
-    $("allTable").innerHTML = "<tr><th>Code</th><th>Name / phone</th><th>Times</th><th>Pay</th><th>Status</th><th></th></tr>" + list.map(function (b) {
-      return "<tr><td>" + esc(b.code) + "</td><td>" + esc(b.name) + "<br><small>" + esc(b.phone) + "</small></td><td>" + slotsOf(b).map(function (s) { return h12(s.slot_time); }).join(", ") + "</td><td>" + (b.method === "cash" ? "Cash" : "Benefit") + "<br><small>" + bd(b.amount_fils) + (b.paid ? " paid" : "") + "</small></td><td>" + LBL[b.status] + "</td><td>" + buttons(b) + "</td></tr>";
+    $("allTable").innerHTML = "<tr><th>Phone</th><th>Name</th><th>Times</th><th>Pay</th><th>Status</th><th></th></tr>" + list.map(function (b) {
+      return "<tr><td><b>" + esc(b.phone) + "</b></td><td>" + esc(b.name) + "<br><small>" + esc(b.code) + "</small></td><td>" + slotsOf(b).map(function (s) { return h12(s.slot_time); }).join(", ") + "</td><td>" + (b.method === "cash" ? "Cash" : "Benefit") + "<br><small>" + bd(b.amount_fils) + (b.paid ? " paid" : "") + "</small></td><td>" + LBL[b.status] + "</td><td>" + buttons(b) + "</td></tr>";
     }).join("") || "<tr><td>No bookings yet.</td></tr>";
   }
   $("q").addEventListener("input", drawAll); $("fStatus").addEventListener("change", drawAll);

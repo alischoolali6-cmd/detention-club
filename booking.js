@@ -93,6 +93,7 @@
   function go(step) {
     document.querySelectorAll("#formArea [data-step]").forEach(function (x) { x.hidden = x.dataset.step !== String(step); });
     var n = step === "cash" || step === "benefit" ? 4 : +step;
+    ["fcIntro", "fcChips", "fcGood"].forEach(function (id) { $(id).hidden = n !== 1; });
     document.querySelectorAll("#stepBar li").forEach(function (li) { var k = +li.dataset.s; li.className = k < n ? "is-done" : k === n ? "is-on" : ""; });
     $("formArea").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -133,8 +134,8 @@
     DC.sb.rpc("fc_create_booking", { p_name: $("fName").value.trim(), p_phone: phoneValue(), p_method: "cash", p_slots: selected, p_agree: true }).then(function (r) {
       busy = false; $("cashBtn").disabled = false; $("cashBtn").textContent = "Book my sessions";
       if (r.error) { err.textContent = errText(r.error); loadSlots(); return; }
-      remember({ code: r.data.code });
-      showDone({ code: r.data.code, method: "cash", amount_fils: r.data.amount_fils, slots: r.data.slots, date: r.data.date });
+      remember({ phone: phoneValue() });
+      showDone({ phone: phoneValue(), method: "cash", amount_fils: r.data.amount_fils, slots: r.data.slots, date: r.data.date });
     });
   });
 
@@ -147,7 +148,7 @@
     DC.sb.rpc("fc_create_booking", { p_name: $("fName").value.trim(), p_phone: phoneValue(), p_method: "benefit", p_slots: selected, p_agree: true }).then(function (r) {
       busy = false; $("holdBtn").disabled = false; $("holdBtn").textContent = "Hold my times and continue to payment";
       if (r.error) { err.textContent = errText(r.error); loadSlots(); return; }
-      remember({ code: r.data.code, token: r.data.claim_token });
+      remember({ code: r.data.code, token: r.data.claim_token, phone: phoneValue() });
       enterPaying({ code: r.data.code, token: r.data.claim_token, amount_fils: r.data.amount_fils, hold_expires_at: r.data.hold_expires_at, slots: r.data.slots });
     });
   });
@@ -164,7 +165,7 @@
     if (!hold) return;
     var left = Math.floor((new Date(hold.hold_expires_at).getTime() - Date.now()) / 1000);
     if (left <= 0) { expired(); return; }
-    $("holdNotice").innerHTML = "Your times are held for <b>" + String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0") + "</b>. Code: <b>" + esc(hold.code) + "</b>";
+    $("holdNotice").innerHTML = "Your times are held for <b>" + String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0") + "</b>.";
   }
   function expired() {
     clearInterval(timerT); try { localStorage.removeItem(KEY); } catch (e) {}
@@ -213,27 +214,27 @@
   function finishBenefit() {
     DC.sb.rpc("fc_my_booking", { p_code: hold.code, p_token: hold.token }).then(function (r) {
       var b = r.data || {}; clearInterval(timerT);
-      remember({ code: hold.code }); hold = null; lockForm(false); busy = false; $("okBtn").textContent = "OK, check my payment";
-      showDone({ code: b.code, method: "benefit", amount_fils: b.amount_fils, slots: b.slots, date: b.date, checked: true });
+      remember({ phone: phoneValue() }); var ph = phoneValue(); hold = null; lockForm(false); busy = false; $("okBtn").textContent = "OK, check my payment";
+      showDone({ phone: ph, method: "benefit", amount_fils: b.amount_fils, slots: b.slots, date: b.date, checked: true });
     });
   }
 
   /* ---------- result ---------- */
   function showDone(b) {
     $("formArea").hidden = true; $("doneArea").hidden = false; $("findArea").hidden = false;
+    ["fcIntro", "fcChips", "fcGood"].forEach(function (id) { $(id).hidden = true; });
     $("doneTitle").textContent = b.checked ? "You have been booked!" : "Your spots are booked!";
     $("doneLine").textContent = b.checked ? "Your payment was checked and confirmed. Thank you!" : "Pay " + bd(b.amount_fils) + " in cash at the PlayStation corner.";
-    $("doneCode").textContent = b.code;
+    $("donePhone").textContent = "Booked under " + b.phone;
     $("doneSlots").innerHTML = (b.slots || []).map(function (t) { return "<li><span>" + esc(longDate(b.date)) + "</span><span><b>" + esc(range(t)) + "</b></span></li>"; }).join("");
     $("doneNote").textContent = b.checked
-      ? "Show this code at the PlayStation corner. If you arrive later than your time while other people are playing, there is no refund."
-      : "Show this code at the PlayStation corner. Please be on time: if you are more than 2 minutes late, other people can take your spot.";
+      ? "Tell us your phone number at the PlayStation corner. If you arrive later than your time while other people are playing, there is no refund."
+      : "Tell us your phone number at the PlayStation corner. Please be on time: if you are more than 2 minutes late, other people can take your spot.";
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  $("copyCode").addEventListener("click", function () { (navigator.clipboard ? navigator.clipboard.writeText($("doneCode").textContent) : Promise.reject()).then(function () { $("copyCode").textContent = "Copied ✓"; }, function () {}); });
   $("newBooking").addEventListener("click", function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
-    selected = []; hold = null; $("doneArea").hidden = true; $("formArea").hidden = false; $("backBen").hidden = false; go(1); $("copyCode").textContent = "Copy code";
+    selected = []; hold = null; $("doneArea").hidden = true; $("formArea").hidden = false; $("backBen").hidden = false; go(1);
     $("cashAgree").checked = false; $("benefitAgree").checked = false; loadSlots();
   });
 
@@ -241,12 +242,12 @@
   function resume() {
     var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
     startPolling();
-    if (!s || !s.code) return;
-    if (!s.token) { return DC.sb.rpc("fc_lookup", { p_code: s.code, p_phone: "" }).then(function () {}); }
+    if (s && s.phone) $("findPhone").value = s.phone;
+    if (!s || !s.code || !s.token) return;
     return DC.sb.rpc("fc_my_booking", { p_code: s.code, p_token: s.token }).then(function (r) {
       var b = r.data; if (!b) { try { localStorage.removeItem(KEY); } catch (e) {} return; }
       if (b.status === "pending_payment" && new Date(b.hold_expires_at) > new Date()) enterPaying({ code: b.code, token: s.token, amount_fils: b.amount_fils, hold_expires_at: b.hold_expires_at, slots: b.slots });
-      else if (b.status === "booked" || b.status === "checked_in") showDone({ code: b.code, method: b.method, amount_fils: b.amount_fils, slots: b.slots, date: b.date, checked: b.method === "benefit" && b.paid });
+      else if (b.status === "booked" || b.status === "checked_in") showDone({ phone: s.phone || "your phone number", method: b.method, amount_fils: b.amount_fils, slots: b.slots, date: b.date, checked: b.method === "benefit" && b.paid });
       else { try { localStorage.removeItem(KEY); } catch (e) {} }
     });
   }
@@ -254,11 +255,13 @@
   /* ---------- find my booking ---------- */
   $("findForm").addEventListener("submit", function (e) {
     e.preventDefault(); $("findErr").textContent = ""; $("findResult").innerHTML = "";
-    DC.sb.rpc("fc_lookup", { p_code: $("findCode").value, p_phone: $("findPhone").value }).then(function (r) {
-      if (r.error || !r.data) { $("findErr").textContent = "We could not find a booking with that code and phone number."; return; }
-      var b = r.data;
-      $("findResult").innerHTML = '<div class="form-card" style="max-width:30rem"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>' + esc(b.code) + '</b><span class="status ' + (b.status === "booked" || b.status === "checked_in" ? "ready" : "received") + '">' + esc(STATUS[b.status] || b.status) + "</span></div><p>" + esc(b.name) + " · " + (b.method === "cash" ? "Cash" : "Benefit") + " · " + bd(b.amount_fils) + "</p><ul class=\"items-list\">" +
-        (b.slots || []).map(function (t) { return "<li><span>" + esc(longDate(b.date)) + "</span><span><b>" + esc(range(t)) + "</b></span></li>"; }).join("") + "</ul></div>";
+    DC.sb.rpc("fc_lookup_phone", { p_phone: $("findPhone").value }).then(function (r) {
+      var list = r.data || [];
+      if (r.error || !list.length) { $("findErr").textContent = "We could not find a booking with that phone number."; return; }
+      $("findResult").innerHTML = list.map(function (b) {
+        return '<div class="form-card" style="max-width:30rem;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>' + esc(b.name) + '</b><span class="status ' + (b.status === "booked" || b.status === "checked_in" ? "ready" : "received") + '">' + esc(STATUS[b.status] || b.status) + "</span></div><p>" + (b.method === "cash" ? "Cash" : "Benefit") + " · " + bd(b.amount_fils) + (b.paid ? " · paid" : "") + '</p><ul class="items-list">' +
+          (b.slots || []).map(function (t) { return "<li><span>" + esc(longDate(b.date)) + "</span><span><b>" + esc(range(t)) + "</b></span></li>"; }).join("") + "</ul></div>";
+      }).join("");
     });
   });
 

@@ -12,13 +12,13 @@
 
 <main class="wrap page">
   <h1>Play FC 27</h1>
-  <p class="muted" style="max-width:56ch;font-size:var(--text-md)">Book your match at our PlayStation corner, next to the Detention Club stall.</p>
+  <p class="muted" id="fcIntro" style="max-width:56ch;font-size:var(--text-md)">Book your match at our PlayStation corner, next to the Detention Club stall.</p>
 
   <div class="fc-chips" id="fcChips"></div>
 
   <div id="notReady" class="notice" hidden style="margin-top:var(--space-lg)">Online booking opens soon. You can also walk up to the PlayStation corner and play at the stall: 500 fils per match.</div>
 
-  <section class="fc-good" aria-label="Good to know">
+  <section class="fc-good" id="fcGood" aria-label="Good to know">
     <h2>Good to know</h2>
     <ul class="fc-rules">
       <li>Each match is <b>6 minutes</b> long and costs <b id="rulePrice">500 fils</b>.</li>
@@ -108,10 +108,10 @@
     <div class="form-card" style="display:grid;gap:var(--space-md)">
       <h2 style="font-size:var(--text-xl)" id="doneTitle">You have been booked!</h2>
       <p id="doneLine"></p>
-      <div class="code-box" id="doneCode"></div>
+      <div class="code-box" id="donePhone" style="font-size:clamp(1.3rem,5vw,2rem)"></div>
       <ul class="items-list" id="doneSlots"></ul>
       <div class="notice" id="doneNote"></div>
-      <div class="actions"><button class="btn btn--ghost" id="copyCode">Copy code</button><button class="btn btn--ghost" id="newBooking">Make another booking</button></div>
+      <div class="actions"><button class="btn btn--ghost" id="newBooking">Make another booking</button></div>
     </div>
   </section>
 
@@ -119,8 +119,7 @@
   <section class="fc-step" aria-label="Find my booking" id="findArea" hidden>
     <h2>Find my booking</h2>
     <form class="form-card form-grid" id="findForm" style="max-width:30rem">
-      <label class="field">Booking code<input id="findCode" autocapitalize="characters" maxlength="12" placeholder="FC-XXXXXX"></label>
-      <label class="field">Phone number you used<input id="findPhone" type="tel" inputmode="tel" maxlength="18"></label>
+      <label class="field">Phone number you booked with<input id="findPhone" type="tel" inputmode="tel" maxlength="18" placeholder="e.g. 3XXX XXXX"></label>
       <p class="err" id="findErr" role="alert"></p>
       <button class="btn btn--sm" type="submit">Find</button>
     </form>
