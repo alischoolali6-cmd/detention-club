@@ -1,0 +1,158 @@
+/* FC 27 admin: bookings, add booking, settings, views. Runs only for the logged-in admin (database rules enforce this). */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var sb = window.__fcSb || supabase.createClient(DC_CONFIG.supabaseUrl, DC_CONFIG.supabaseAnonKey);
+  var S = null, rows = [], aSel = [], timer = null;
+  var LBL = { booked: "Booked", checked_in: "Checked in", completed: "Finished", pending_payment: "Waiting for payment", expired: "Expired", cancelled: "Cancelled", no_show: "Missed" };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 2600); }
+  function bd(f) { return (f / 1000).toFixed(3) + " BD"; }
+  function h12(t) { var p = t.split(":"), h = +p[0]; return (h % 12 || 12) + ":" + p[1] + " " + (h >= 12 ? "PM" : "AM"); }
+  function bhNow() { var d = new Date(Date.now() + 3 * 3600e3); return { date: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; }
+  function mins(t) { var p = t.split(":"); return +p[0] * 60 + +p[1]; }
+  function slotList() { var o = [], m = mins(S.start_time), e = mins(S.end_time); for (; m + S.slot_minutes <= e; m += S.slot_minutes) o.push(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0")); return o; }
+
+  sb.auth.getSession().then(function (r) { if (r.data.session) enter(); });
+  $("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault(); var u = $("lEmail").value.trim();
+    sb.auth.signInWithPassword({ email: u.indexOf("@") > -1 ? u : u.toLowerCase() + "@detentionclub.app", password: $("lPass").value }).then(function (r) {
+      if (r.error) $("lErr").textContent = "Wrong username or password."; else enter();
+    });
+  });
+  $("logoutBtn").addEventListener("click", function () { sb.auth.signOut().then(function () { location.reload(); }); });
+  $("refreshBtn").addEventListener("click", load);
+  $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest(".tab"); if (!b) return;
+    document.querySelectorAll("#tabs .tab").forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
+    ["now", "all", "add", "views", "settings"].forEach(function (k) { $("p_" + k).hidden = k !== b.dataset.tab; });
+    if (b.dataset.tab === "views") loadViews();
+  });
+
+  function enter() { $("loginView").hidden = true; $("app").hidden = false; load(); clearInterval(timer); timer = setInterval(function () { if (!document.hidden) load(); }, 20000); }
+
+  function load() {
+    sb.rpc("fc_expire_holds").then(function () {});
+    sb.from("fc_settings").select("*").eq("id", 1).single().then(function (r) {
+      if (r.error) { toast("Could not load settings: " + r.error.message); return; }
+      S = r.data; fillSettings(); drawAddSlots();
+      sb.from("fc_bookings").select("*, fc_booking_slots(slot_date,slot_time)").order("created_at", { ascending: false }).limit(1000).then(function (r2) {
+        if (r2.error) { toast(r2.error.message); return; }
+        rows = r2.data || []; drawNow(); drawAll();
+      });
+    });
+  }
+  function slotsOf(b) { return (b.fc_booking_slots || []).slice().sort(function (a, c) { return (a.slot_date + a.slot_time).localeCompare(c.slot_date + c.slot_time); }); }
+  function active(b) { return b.status === "booked" || b.status === "checked_in" || b.status === "pending_payment"; }
+
+  /* ---- actions ---- */
+  function act(id, kind) {
+    var p = kind === "paid" ? sb.rpc("fc_admin_mark_paid", { p_id: id }) : sb.rpc("fc_admin_set_status", { p_id: id, p_status: kind });
+    p.then(function (r) { if (r.error) toast(r.error.message); else { toast("Done"); load(); } });
+  }
+  function shot(path) {
+    sb.storage.from("fc-payments").createSignedUrl(path, 120).then(function (r) { if (r.data) window.open(r.data.signedUrl, "_blank"); else toast("Screenshot not found"); });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b) return;
+    if (b.dataset.act === "shot") shot(b.dataset.path);
+    else if (b.dataset.act === "cancelled" && !confirm("Cancel this booking? The times become free.")) return;
+    else act(b.dataset.id, b.dataset.act);
+  });
+  function buttons(b) {
+    var o = "";
+    if (b.status === "booked") o += '<button class="btn btn--sm" data-act="checked_in" data-id="' + b.id + '">Arrived</button> ';
+    if (b.status === "booked" || b.status === "checked_in") o += '<button class="btn btn--ghost btn--sm" data-act="completed" data-id="' + b.id + '">Finished</button> ';
+    if (b.status === "booked") o += '<button class="btn btn--ghost btn--sm" data-act="no_show" data-id="' + b.id + '">No-show</button> ';
+    if (!b.paid && (b.status === "booked" || b.status === "pending_payment")) o += '<button class="btn btn--ghost btn--sm" data-act="paid" data-id="' + b.id + '">Mark paid</button> ';
+    if (active(b)) o += '<button class="btn btn--ghost btn--sm" data-act="cancelled" data-id="' + b.id + '">Cancel</button> ';
+    if (b.screenshot_path) o += '<button class="btn btn--ghost btn--sm" data-act="shot" data-path="' + esc(b.screenshot_path) + '">Screenshot</button>';
+    return o;
+  }
+
+  /* ---- Now / next ---- */
+  function drawNow() {
+    var n = bhNow(), today = rows.filter(function (b) { return b.status !== "cancelled" && b.status !== "expired"; });
+    var sess = [];
+    today.forEach(function (b) { slotsOf(b).forEach(function (s) { if (s.slot_date === S.event_date) sess.push({ b: b, t: s.slot_time }); }); });
+    sess.sort(function (a, c) { return a.t.localeCompare(c.t); });
+    var money = today.filter(function (b) { return b.paid; }).reduce(function (a, b) { return a + b.amount_fils; }, 0);
+    var cash = today.filter(function (b) { return !b.paid && b.method === "cash" && b.status !== "pending_payment"; }).reduce(function (a, b) { return a + b.amount_fils; }, 0);
+    $("stats").innerHTML = stat(today.filter(active).length, "Active bookings") + stat(sess.length, "Sessions booked") + stat(bd(money), "Paid (Benefit + marked)") + stat(bd(cash), "Cash to collect") + stat(rows.filter(function (b) { return b.status === "no_show"; }).length, "No-shows");
+    var live = sess.filter(function (x) { return x.b.status !== "completed" && x.b.status !== "no_show" && (!n || S.event_date >= n.date) && (S.event_date > n.date || mins(x.t) + S.slot_minutes > n.min - 1); }).slice(0, 12);
+    if (!live.length) { $("nowList").innerHTML = '<p class="muted">No upcoming sessions.</p>'; return; }
+    $("nowList").innerHTML = live.map(function (x) {
+      var late = S.event_date === n.date && x.b.status === "booked" && n.min > mins(x.t) + S.grace_minutes && n.min < mins(x.t) + S.slot_minutes;
+      var isNow = S.event_date === n.date && n.min >= mins(x.t) && n.min < mins(x.t) + S.slot_minutes;
+      return '<div class="form-card" style="margin-bottom:8px;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;align-items:center;' + (late ? "background:var(--color-pink)" : isNow ? "background:var(--color-yellow)" : "") + '">' +
+        "<div><b>" + h12(x.t) + "</b> · " + esc(x.b.name) + " · " + esc(x.b.phone) + "<br><small>" + esc(x.b.code) + " · " + (x.b.method === "cash" ? "Cash" : "Benefit") + (x.b.paid ? " · PAID" : " · not paid") + " · " + LBL[x.b.status] + (late ? " · LATE (over " + S.grace_minutes + " min)" : isNow ? " · NOW" : "") + "</small></div><div>" + buttons(x.b) + "</div></div>";
+    }).join("");
+  }
+  function stat(v, l) { return '<div class="stat"><b>' + v + "</b><span>" + l + "</span></div>"; }
+
+  /* ---- All ---- */
+  function drawAll() {
+    var q = $("q").value.trim().toLowerCase(), st = $("fStatus").value;
+    var list = rows.filter(function (b) { return (!st || b.status === st) && (!q || (b.name + b.phone + b.code).toLowerCase().indexOf(q) > -1); });
+    $("allTable").innerHTML = "<tr><th>Code</th><th>Name / phone</th><th>Times</th><th>Pay</th><th>Status</th><th></th></tr>" + list.map(function (b) {
+      return "<tr><td>" + esc(b.code) + "</td><td>" + esc(b.name) + "<br><small>" + esc(b.phone) + "</small></td><td>" + slotsOf(b).map(function (s) { return h12(s.slot_time); }).join(", ") + "</td><td>" + (b.method === "cash" ? "Cash" : "Benefit") + "<br><small>" + bd(b.amount_fils) + (b.paid ? " paid" : "") + "</small></td><td>" + LBL[b.status] + "</td><td>" + buttons(b) + "</td></tr>";
+    }).join("") || "<tr><td>No bookings yet.</td></tr>";
+  }
+  $("q").addEventListener("input", drawAll); $("fStatus").addEventListener("change", drawAll);
+
+  /* ---- Add ---- */
+  function drawAddSlots() {
+    var taken = {}; rows.forEach(function (b) { if (active(b)) slotsOf(b).forEach(function (s) { if (s.slot_date === S.event_date) taken[s.slot_time] = (taken[s.slot_time] || 0) + 1; }); });
+    $("aSlots").innerHTML = slotList().map(function (t) {
+      var full = (taken[t] || 0) >= S.consoles, on = aSel.indexOf(t) > -1;
+      return '<button type="button" class="fc-slot' + (on ? " is-on" : "") + (full ? " is-off" : "") + '" data-t="' + t + '"' + (full ? " disabled" : "") + "><b>" + h12(t).replace(" ", "</b><small>") + "</small></button>";
+    }).join("");
+  }
+  $("aSlots").addEventListener("click", function (e) { var b = e.target.closest(".fc-slot"); if (!b) return; var t = b.dataset.t, i = aSel.indexOf(t); if (i > -1) aSel.splice(i, 1); else aSel.push(t); aSel.sort(); drawAddSlots(); });
+  $("aBtn").addEventListener("click", function () {
+    $("aErr").textContent = "";
+    sb.rpc("fc_admin_add_booking", { p_name: $("aName").value.trim(), p_phone: $("aPhone").value.replace(/[^0-9]/g, ""), p_method: $("aMethod").value, p_slots: aSel, p_paid: $("aPaid").checked, p_note: $("aNote").value }).then(function (r) {
+      if (r.error) { $("aErr").textContent = r.error.message; return; }
+      toast("Booked " + (r.data && r.data.code ? r.data.code : "")); aSel = []; $("aName").value = ""; $("aPhone").value = ""; $("aNote").value = ""; $("aPaid").checked = false; load();
+    });
+  });
+
+  /* ---- Views ---- */
+  function loadViews() {
+    var since = new Date(Date.now() - 30 * 864e5).toISOString();
+    sb.from("page_views").select("visitor_id,path,device,created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(5000).then(function (r) {
+      var v = r.data || [], uniq = {}, days = {}, paths = {};
+      v.forEach(function (x) { uniq[x.visitor_id] = 1; var d = x.created_at.slice(0, 10); days[d] = (days[d] || 0) + 1; paths[x.path] = (paths[x.path] || 0) + 1; });
+      var today = new Date().toISOString().slice(0, 10);
+      $("viewStats").innerHTML = stat(v.length, "Views (30 days)") + stat(Object.keys(uniq).length, "Visitors") + stat(days[today] || 0, "Views today") + stat(paths["/book.html"] || paths["/detention-club/book.html"] || 0, "Booking page views");
+      $("viewTable").innerHTML = "<tr><th>Day</th><th>Views</th></tr>" + Object.keys(days).sort().reverse().map(function (d) { return "<tr><td>" + d + "</td><td>" + days[d] + "</td></tr>"; }).join("");
+    });
+  }
+
+  /* ---- Settings ---- */
+  function fillSettings() {
+    if (document.activeElement && $("p_settings").contains(document.activeElement)) return;
+    $("sDate").value = S.event_date; $("sStart").value = S.start_time; $("sEnd").value = S.end_time; $("sPrice").value = S.price_fils; $("sCons").value = S.consoles;
+    $("sIban").value = S.iban; $("sAcc").value = S.account_name; $("sOpen").checked = S.bookings_open; $("sCash").checked = S.cash_enabled; $("sBen").checked = S.benefit_enabled;
+    $("sTc").value = S.terms_cash; $("sTb").value = S.terms_benefit;
+  }
+  $("sBtn").addEventListener("click", function () {
+    $("sErr").textContent = "";
+    var iban = $("sIban").value.replace(/\s+/g, "").toUpperCase();
+    if ($("sBen").checked && !/^[A-Z]{2}[0-9A-Z]{13,32}$/.test(iban)) { $("sErr").textContent = "Enter a valid IBAN before allowing Benefit."; return; }
+    sb.from("fc_settings").update({ event_date: $("sDate").value, start_time: $("sStart").value, end_time: $("sEnd").value, price_fils: +$("sPrice").value, consoles: +$("sCons").value, iban: iban, account_name: $("sAcc").value.trim(),
+      bookings_open: $("sOpen").checked, cash_enabled: $("sCash").checked, benefit_enabled: $("sBen").checked, terms_cash: $("sTc").value, terms_benefit: $("sTb").value }).eq("id", 1).then(function (r) {
+      if (r.error) $("sErr").textContent = r.error.message; else { toast("Saved"); load(); }
+    });
+  });
+  $("tBtn").addEventListener("click", function () {
+    var f = $("tFile").files[0]; if (!f) { toast("Choose a screenshot first"); return; }
+    var rd = new FileReader(); $("tOut").textContent = "Checking…";
+    rd.onload = function () {
+      var img = new Image(); img.onload = function () {
+        var s = Math.min(1, 1500 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        sb.functions.invoke("verify-payment", { body: { dry_run: true, image_base64: c.toDataURL("image/jpeg", .88).split(",")[1], media_type: "image/jpeg", expected_fils: S.price_fils } }).then(function (r) { $("tOut").textContent = JSON.stringify(r.data || r.error, null, 2); });
+      }; img.src = rd.result;
+    }; rd.readAsDataURL(f);
+  });
+})();
