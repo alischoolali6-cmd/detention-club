@@ -56,18 +56,20 @@
       <div class="form-card form-grid" style="max-width:40rem">
         <h3>New promo code</h3>
         <div class="field"><span>Code</span><div style="display:flex;gap:8px"><input id="pmCode" autocapitalize="characters" maxlength="20" placeholder="e.g. QUEST10" style="flex:1"><button type="button" class="btn btn--ghost btn--sm" id="pmRand">Random</button></div></div>
-        <label class="field">What does it give?
-          <select id="pmKind">
-            <option value="percent">% off the whole order</option>
-            <option value="fixed">BD off the whole order</option>
-            <option value="item_percent">% off chosen items (50% = half price, 100% = free)</option>
-            <option value="free_items">Free gift items added to the order</option>
-          </select></label>
-        <label class="field" id="pmValWrap"><span id="pmValLbl">How much off (%)</span><input id="pmVal" type="number" min="1" step="1" value="10"></label>
-        <div class="field" id="pmItemsWrap" hidden><span>Which items? (tick none = any item, cheapest first)</span><div class="pm-pick" id="pmItems"></div>
-          <label class="field" style="margin-top:8px">How many pieces get the discount? (empty = all)<input id="pmQty" type="number" min="1" step="1" placeholder="e.g. 1"></label></div>
-        <div class="field" id="pmGiftWrap" hidden><span>Free gifts</span><div id="pmGifts" style="display:grid;gap:8px"></div>
-          <button type="button" class="btn btn--ghost btn--sm" id="pmAddGift" style="justify-self:start;margin-top:6px">+ Add another gift</button></div>
+        <div class="field"><span>What does it give? Tick one or more, they add up.</span>
+          <div class="pm-parts">
+            <div class="pm-part"><label class="check"><input type="checkbox" id="pmUsePct"><span><b>% off the whole order</b></span></label>
+              <div class="pm-body" hidden><label class="field">How much off (%)<input id="pmPct" type="number" min="1" max="100" step="1" value="10"></label></div></div>
+            <div class="pm-part"><label class="check"><input type="checkbox" id="pmUseFix"><span><b>BD off the whole order</b></span></label>
+              <div class="pm-body" hidden><label class="field">How much off (BD)<input id="pmFix" type="number" min="0.1" step="0.1" value="1"></label></div></div>
+            <div class="pm-part"><label class="check"><input type="checkbox" id="pmUseItem"><span><b>% off chosen items</b> (50 = half price, 100 = free)</span></label>
+              <div class="pm-body" hidden><label class="field">How much off those items (%)<input id="pmItemPct" type="number" min="1" max="100" step="1" value="50"></label>
+                <span class="muted">Which items? (tick none = any item, cheapest first)</span><div class="pm-pick" id="pmItems"></div>
+                <label class="field" style="margin-top:8px">How many pieces get it? (empty = all)<input id="pmQty" type="number" min="1" step="1" placeholder="e.g. 1"></label></div></div>
+            <div class="pm-part"><label class="check"><input type="checkbox" id="pmUseGift"><span><b>Free gift items</b> added to the order</span></label>
+              <div class="pm-body" hidden><div id="pmGifts" style="display:grid;gap:8px"></div>
+                <button type="button" class="btn btn--ghost btn--sm" id="pmAddGift" style="margin-top:6px">+ Add another gift</button></div></div>
+          </div></div>
         <label class="field">Who can use it?<select id="pmFor"><option value="">Everyone</option><option value="teacher">Teachers only</option><option value="student">Students only</option></select></label>
         <label class="check"><input type="checkbox" id="pmOnce"><span>Only once per phone number</span></label>
         <label class="field">Only for orders over (BD, optional)<input id="pmMin" type="number" min="0" step="0.5" placeholder="0"></label>

@@ -614,3 +614,6 @@ body:has(.po-bar:not([hidden])) #chrome-footer, body:has(.po-bar:not([hidden])) 
 .po-card__img{ overflow:hidden; }
 .pm-pick{ display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:6px; margin-top:6px; }
 .pm-gift{ display:grid; grid-template-columns:1fr 4.5rem auto; gap:8px; align-items:center; }
+.pm-parts{ display:grid; gap:8px; margin-top:6px; }
+.pm-part{ border:2px dashed currentColor; border-radius:12px; padding:10px 12px; }
+.pm-part .pm-body{ margin-top:8px; display:grid; gap:6px; }

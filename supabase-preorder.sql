@@ -217,10 +217,10 @@ grant execute on function po_my_order(text,text) to anon, authenticated;
 grant execute on function po_lookup_phone(text) to anon, authenticated;
 grant execute on function po_expire() to authenticated;
 
--- ============ PROMO CODES v2: free items, % off chosen items, who can use, once per phone ============
+-- ============ PROMO CODES v3: one code can mix discounts and free gifts ============
 create table if not exists po_promos (
   code text primary key,
-  kind text not null,
+  kind text not null default 'combo',
   value int not null default 0,
   min_fils int not null default 0,
   max_uses int,
@@ -229,25 +229,35 @@ create table if not exists po_promos (
   note text,
   created_at timestamptz not null default now()
 );
-alter table po_promos add column if not exists product_ids int[];      -- item_percent: which items (empty = any item)
-alter table po_promos add column if not exists item_qty int;           -- item_percent: how many pieces get the discount (empty = all)
-alter table po_promos add column if not exists gifts jsonb;            -- free_items: [{"id":1,"qty":2}]
+alter table po_promos add column if not exists product_ids int[];      -- item discount: which items (empty = any item)
+alter table po_promos add column if not exists item_qty int;           -- item discount: how many pieces (empty = all)
+alter table po_promos add column if not exists gifts jsonb;            -- free gifts: [{"id":1,"qty":2}]
 alter table po_promos add column if not exists for_type text;          -- null = everyone, 'teacher', 'student'
 alter table po_promos add column if not exists once_per_phone boolean not null default false;
+alter table po_promos add column if not exists pct_off int;            -- % off the whole order
+alter table po_promos add column if not exists fils_off int;           -- BD off the whole order (in fils)
+alter table po_promos add column if not exists item_pct int;           -- % off chosen items (100 = free)
 alter table po_promos drop constraint if exists po_promos_kind_check;
 alter table po_promos drop constraint if exists po_promos_value_check;
 alter table po_promos drop constraint if exists po_promos_check;
 alter table po_promos drop constraint if exists po_promos_code_check;
 alter table po_promos drop constraint if exists po_promos_rules;
+-- older single-type codes move into the new "mix" columns
+update po_promos set pct_off = value where kind = 'percent' and pct_off is null;
+update po_promos set fils_off = value where kind = 'fixed' and fils_off is null;
+update po_promos set item_pct = value where kind = 'item_percent' and item_pct is null;
+update po_promos set kind = 'combo' where kind <> 'combo';
+alter table po_promos alter column kind set default 'combo';
+alter table po_promos alter column value set default 0;
 alter table po_promos add constraint po_promos_rules check (
   code = upper(code) and length(code) between 3 and 20
-  and kind in ('percent','fixed','item_percent','free_items')
   and (for_type is null or for_type in ('teacher','student'))
-  and (kind <> 'percent' or value between 1 and 100)
-  and (kind <> 'item_percent' or value between 1 and 100)
-  and (kind <> 'fixed' or value >= 100)
-  and (kind <> 'free_items' or jsonb_typeof(gifts) = 'array')
+  and (pct_off is null or pct_off between 1 and 100)
+  and (fils_off is null or fils_off >= 100)
+  and (item_pct is null or item_pct between 1 and 100)
+  and (gifts is null or jsonb_typeof(gifts) = 'array')
   and (item_qty is null or item_qty >= 1)
+  and (pct_off is not null or fils_off is not null or item_pct is not null or (gifts is not null and jsonb_array_length(gifts) > 0))
 );
 alter table po_promos enable row level security;
 drop policy if exists "admin all po_promos" on po_promos;
@@ -264,13 +274,13 @@ language sql stable security definer set search_path = public as $$
   where promo_code = p_code and (paid or (status = 'pending_payment' and hold_expires_at > now()))
 $$;
 
--- Works out a promo for priced lines [{id,name,price_fils,qty}]. Returns ok/message, discount, gift lines and a label.
+-- Works out a promo for priced lines [{id,name,price_fils,qty}]. One code can mix: item discount + % off + BD off + free gifts.
 create or replace function po_promo_calc(p_code text, p_lines jsonb, p_type text, p_phone text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
   pc po_promos%rowtype; c text := upper(trim(coalesce(p_code,'')));
-  sub int; disc int := 0; gifts jsonb := '[]'::jsonb; giftval int := 0; g jsonb; pr po_products%rowtype;
-  d8 text := right(regexp_replace(coalesce(p_phone,''), '[^0-9]', '', 'g'), 8); lbl text; units int;
+  sub int; idisc int := 0; units int := 0; disc int := 0; gifts jsonb := '[]'::jsonb; giftval int := 0; g jsonb; pr po_products%rowtype;
+  d8 text := right(regexp_replace(coalesce(p_phone,''), '[^0-9]', '', 'g'), 8); parts text[] := '{}'; v_note text;
 begin
   select * into pc from po_promos where code = c;
   if not found or not pc.active then return jsonb_build_object('ok', false, 'message', 'This code does not work.'); end if;
@@ -290,30 +300,16 @@ begin
 
   select coalesce(sum((l->>'price_fils')::int * (l->>'qty')::int), 0) into sub from jsonb_array_elements(coalesce(p_lines,'[]'::jsonb)) l;
 
-  if pc.kind = 'percent' then
-    lbl := pc.value || '% off your order';
-    if sub >= pc.min_fils then disc := floor(sub * pc.value / 100.0); end if;
-  elsif pc.kind = 'fixed' then
-    lbl := to_char(pc.value / 1000.0, 'FM990.000') || ' BD off your order';
-    if sub >= pc.min_fils then disc := pc.value; end if;
-  elsif pc.kind = 'item_percent' then
-    lbl := (case when pc.value = 100 then 'Free' else pc.value || '% off' end) || ' '
+  -- the label (what the code gives)
+  if pc.item_pct is not null then
+    parts := parts || ((case when pc.item_pct = 100 then 'Free' else pc.item_pct || '% off' end) || ' '
         || coalesce(pc.item_qty::text || ' ', '')
         || case when coalesce(array_length(pc.product_ids,1),0) = 0 then 'item' || case when coalesce(pc.item_qty,2) > 1 then 's' else '' end
-                else (select string_agg(name, ' / ' order by name) from po_products where id = any(pc.product_ids)) end;
-    if sub >= pc.min_fils then
-      -- cheapest matching pieces first
-      select coalesce(sum(price), 0), count(*) into disc, units from (
-        select (l->>'price_fils')::int as price
-        from jsonb_array_elements(coalesce(p_lines,'[]'::jsonb)) l, generate_series(1, (l->>'qty')::int)
-        where coalesce(array_length(pc.product_ids,1),0) = 0 or (l->>'id')::int = any(pc.product_ids)
-        order by 1 asc
-        limit coalesce(pc.item_qty, 100000)) u;
-      disc := floor(disc * pc.value / 100.0);
-      if units = 0 then return jsonb_build_object('ok', true, 'code', pc.code, 'label', lbl, 'discount_fils', 0, 'gifts', '[]'::jsonb,
-        'note', 'Add the item to your order to use this code.'); end if;
-    end if;
-  elsif pc.kind = 'free_items' then
+                else (select string_agg(name, ' / ' order by name) from po_products where id = any(pc.product_ids)) end);
+  end if;
+  if pc.pct_off is not null then parts := parts || (pc.pct_off || '% off your order'); end if;
+  if pc.fils_off is not null then parts := parts || (to_char(pc.fils_off / 1000.0, 'FM990.000') || ' BD off'); end if;
+  if pc.gifts is not null then
     for g in select * from jsonb_array_elements(pc.gifts) loop
       select * into pr from po_products where id = (g->>'id')::int;
       if found and coalesce((g->>'qty')::int, 0) > 0 then
@@ -321,13 +317,36 @@ begin
         giftval := giftval + pr.price_fils * (g->>'qty')::int;
       end if;
     end loop;
-    lbl := 'Free gift: ' || coalesce((select string_agg((x->>'qty') || ' × ' || (x->>'name'), ', ') from jsonb_array_elements(gifts) x), 'nothing');
-    if sub >= pc.min_fils then disc := giftval; else gifts := '[]'::jsonb; end if;
+    if jsonb_array_length(gifts) > 0 then
+      parts := parts || ('free gift: ' || (select string_agg((x->>'qty') || ' × ' || (x->>'name'), ', ') from jsonb_array_elements(gifts) x));
+    end if;
   end if;
 
-  if sub > 0 then disc := greatest(0, least(disc, sub + (case when jsonb_array_length(gifts) > 0 then giftval else 0 end) - 100)); end if;
-  return jsonb_build_object('ok', true, 'code', pc.code, 'label', lbl, 'discount_fils', disc, 'gifts', gifts, 'min_fils', pc.min_fils,
-    'note', case when sub < pc.min_fils then 'Spend at least ' || to_char(pc.min_fils / 1000.0, 'FM990.000') || ' BD to use this code.' end);
+  if sub < pc.min_fils then
+    return jsonb_build_object('ok', true, 'code', pc.code, 'label', array_to_string(parts, ' + '), 'discount_fils', 0, 'gifts', '[]'::jsonb,
+      'note', 'Spend at least ' || to_char(pc.min_fils / 1000.0, 'FM990.000') || ' BD to use this code.');
+  end if;
+
+  -- 1) % off chosen items (cheapest matching pieces first)
+  if pc.item_pct is not null then
+    select coalesce(sum(price), 0), count(*) into idisc, units from (
+      select (l->>'price_fils')::int as price
+      from jsonb_array_elements(coalesce(p_lines,'[]'::jsonb)) l, generate_series(1, (l->>'qty')::int)
+      where coalesce(array_length(pc.product_ids,1),0) = 0 or (l->>'id')::int = any(pc.product_ids)
+      order by 1 asc
+      limit coalesce(pc.item_qty, 100000)) u;
+    idisc := floor(idisc * pc.item_pct / 100.0);
+    if units = 0 then v_note := 'Add the item to your order to get the item discount.'; end if;
+  end if;
+  -- 2) % off the rest of the order, 3) BD off, 4) free gifts
+  disc := idisc;
+  if pc.pct_off is not null then disc := disc + floor((sub - idisc) * pc.pct_off / 100.0); end if;
+  if pc.fils_off is not null then disc := disc + pc.fils_off; end if;
+  disc := disc + giftval;
+  -- always pay at least 0.100 BD
+  disc := greatest(0, least(disc, sub + giftval - 100));
+  return jsonb_build_object('ok', true, 'code', pc.code, 'label', array_to_string(parts, ' + '), 'discount_fils', disc, 'gifts', gifts,
+    'gift_fils', giftval, 'min_fils', pc.min_fils, 'note', v_note);
 end $$;
 
 drop function if exists po_check_promo(text);

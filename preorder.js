@@ -66,13 +66,13 @@
   }
   function renderTotals() {
     var ls = lines(), count = ls.reduce(function (a, l) { return a + l.qty; }, 0);
-    var promoLine = promo && promo.discount_fils ? "<small>" + count + " item" + (count > 1 ? "s" : "") + " · " + esc(promo.code) + " −" + bd(promo.discount_fils) + "</small>" : "<small>" + count + " item" + (count > 1 ? "s" : "") + "</small>";
+    var promoLine = promo && promo.discount_fils ? "<small>" + count + " item" + (count > 1 ? "s" : "") + " · " + esc(promo.code) + (cashOff() ? " −" + bd(cashOff()) : "") + (giftFils() ? " + 🎁" : "") + "</small>" : "<small>" + count + " item" + (count > 1 ? "s" : "") + "</small>";
     $("summary").innerHTML = count ? promoLine + "<b>" + bd(payable()) + "</b>" : "<small>Your order</small><b>Tap Add on an item</b>";
     $("next1").disabled = !count;
     document.querySelectorAll("[data-sum]").forEach(function (x) {
       x.innerHTML = ls.map(function (l) { return esc(l.qty + " × " + l.name) + ' <span class="muted">' + bd(l.price_fils * l.qty) + "</span>"; }).join("<br>") +
         (promo && promo.gifts && promo.gifts.length ? promo.gifts.map(function (g) { return "<br>🎁 " + esc(g.qty + " × " + g.name) + ' <b>FREE</b>'; }).join("") : "") +
-        (promo && promo.discount_fils && !(promo.gifts && promo.gifts.length) ? '<br>Promo <b>' + esc(promo.code) + "</b> <span class=\"muted\">−" + bd(promo.discount_fils) + "</span>" : "") +
+        (cashOff() ? '<br>Promo <b>' + esc(promo.code) + "</b> <span class=\"muted\">−" + bd(cashOff()) + "</span>" : "") +
         (count ? "<br><b>Total: " + bd(payable()) + "</b>" : "");
     });
     $("payAmount").textContent = bd(hold ? hold.amount_fils : payable()); $("payAmount2").textContent = bd(hold ? hold.amount_fils : payable());
@@ -96,7 +96,10 @@
   /* ---------- promo code (worked out by the database) ---------- */
   var promo = null;   // {code, label, discount_fils, gifts, note}
   function refreshPromo() {}
-  function payable() { return total() - (promo ? promo.discount_fils || 0 : 0); }
+  function giftFils() { return promo ? (promo.gifts || []).reduce(function (a, g) { return a + g.price_fils * g.qty; }, 0) : 0; }
+  function cashOff() { return promo ? Math.max(0, (promo.discount_fils || 0) - giftFils()) : 0; }   // discount that is not free gifts
+  function payable() { return total() + giftFils() - (promo ? promo.discount_fils || 0 : 0); }
+  function freeFils(items) { return (items || []).reduce(function (a, l) { return a + (l.free ? l.price_fils * l.qty : 0); }, 0); }
   function checkPromo(code) {
     var d = details();
     $("promoBtn").disabled = true;
@@ -239,7 +242,7 @@
     $("formArea").hidden = true; $("poIntro").hidden = true; $("poBar").hidden = true; $("doneArea").hidden = false; $("findArea").hidden = false;
     $("doneWho").textContent = o.name || "Thank you!";
     $("doneItems").innerHTML = (o.items || []).map(function (l) { return "<li><span>" + (l.free ? "🎁 " : "") + esc(l.qty + " × " + l.name) + "</span><span><b>" + (l.free ? "FREE" : bd(l.price_fils * l.qty)) + "</b></span></li>"; }).join("") +
-      (o.discount_fils && !(o.items || []).some(function (l) { return l.free; }) ? "<li><span>Promo " + esc(o.promo || "") + "</span><span>−" + bd(o.discount_fils) + "</span></li>" : "") + "<li><span><b>Total paid</b></span><span><b>" + bd(o.amount_fils) + "</b></span></li>";
+      ((o.discount_fils || 0) > freeFils(o.items) ? "<li><span>Promo " + esc(o.promo || "") + "</span><span>−" + bd(o.discount_fils - freeFils(o.items)) + "</span></li>" : "") + "<li><span><b>Total paid</b></span><span><b>" + bd(o.amount_fils) + "</b></span></li>";
     if (o.phone) $("findPhone").value = o.phone;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
