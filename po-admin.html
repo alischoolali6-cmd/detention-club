@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Pre-order Admin — Detention Club</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="admin">
+<div class="wrap" style="padding-block:var(--space-lg) var(--space-2xl)">
+  <section id="loginView" class="form-card login-card" style="padding:var(--space-lg)">
+    <h1 style="font-size:var(--text-xl)">Admin login</h1>
+    <form id="loginForm" class="form-grid" style="margin-top:var(--space-md)">
+      <label class="field">Username<input id="lEmail" type="text" autocomplete="username" autocapitalize="none" required></label>
+      <label class="field">Password<input id="lPass" type="password" autocomplete="current-password" required></label>
+      <p class="err" id="lErr" role="alert"></p>
+      <button class="btn" type="submit">Log in</button>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--space-md);flex-wrap:wrap">
+      <h1 style="font-size:var(--text-xl)">Pre-orders</h1>
+      <div class="actions"><button class="btn btn--ghost btn--sm" id="refreshBtn">Refresh</button><a class="btn btn--ghost btn--sm" href="preorder.html">View page</a><button class="btn btn--ghost btn--sm" id="logoutBtn">Log out</button></div>
+    </div>
+    <div class="tabs-bar" id="tabs">
+      <button class="tab" data-tab="orders" aria-pressed="true">Orders</button>
+      <button class="tab" data-tab="pay" aria-pressed="false">Payments</button>
+      <button class="tab" data-tab="items" aria-pressed="false">Items &amp; prices</button>
+      <button class="tab" data-tab="views" aria-pressed="false">Views</button>
+      <button class="tab" data-tab="settings" aria-pressed="false">Settings</button>
+    </div>
+
+    <div id="p_orders">
+      <div class="stats" id="stats"></div>
+      <div id="toMake" style="margin-top:var(--space-md)"></div>
+      <div style="display:flex;gap:var(--space-sm);flex-wrap:wrap;align-items:end;margin:var(--space-md) 0 var(--space-sm)">
+        <label class="field">Search<input id="q" placeholder="name, phone, class, subject"></label>
+        <label class="field">Show<select id="fStatus"><option value="paid">To deliver</option><option value="delivered">Delivered</option><option value="">All paid</option><option value="pending_payment">Waiting for payment</option><option value="expired">Not paid (expired)</option></select></label>
+        <label class="field">Who<select id="fWho"><option value="">Everyone</option><option value="teacher">Teachers</option><option value="student">Students</option></select></label>
+      </div>
+      <div id="orderList"></div>
+      <div class="form-card" style="margin-top:var(--space-lg);max-width:34rem"><b>Reset everything</b><p class="muted">Deletes every order and sets the total money back to 0. Use it after testing.</p><button class="btn btn--ghost btn--sm" id="resetBtn" style="color:var(--color-pink)">Delete all orders</button></div>
+    </div>
+
+    <div id="p_pay" hidden><p class="muted">Every screenshot customers uploaded, newest first, with what the checker read.</p><div id="payList"></div></div>
+
+    <div id="p_items" hidden>
+      <p class="muted">Change a price or hide an item. Customers see changes straight away.</p>
+      <div style="overflow:auto"><table class="t" id="itemTable"></table></div>
+    </div>
+
+    <div id="p_views" hidden><div class="stats" id="viewStats"></div><div style="overflow:auto"><table class="t" id="viewTable"></table></div></div>
+
+    <div id="p_settings" hidden>
+      <div class="form-card form-grid" style="max-width:38rem">
+        <label class="check"><input type="checkbox" id="sOpen"><span>Pre-orders open</span></label>
+        <label class="field">IBAN to receive Benefit payments<input id="sIban" autocapitalize="characters"></label>
+        <label class="field">Account holder name (optional)<input id="sAcc"></label>
+        <label class="field">Delivery message shown after paying<input id="sDel"></label>
+        <label class="field">Most of one item per order<input id="sMax" type="number" min="1" max="100"></label>
+        <p class="err" id="sErr" role="alert"></p>
+        <button class="btn" id="sBtn">Save settings</button>
+      </div>
+      <div class="form-card form-grid" style="max-width:38rem;margin-top:var(--space-lg)">
+        <h3>Change my password</h3>
+        <label class="field">New password (at least 6 characters)<input id="pw1" type="password" autocomplete="new-password"></label>
+        <p class="err" id="pwErr" role="alert"></p>
+        <button class="btn btn--ghost" id="pwBtn">Change password</button>
+      </div>
+      <div class="form-card form-grid" style="max-width:38rem;margin-top:var(--space-lg)">
+        <h3>Test the payment checker</h3>
+        <p class="muted">Upload a real Benefit payment screenshot. Nothing is saved; you just see what the checker says.</p>
+        <label class="field">Amount it should be (BD)<input id="tAmt" type="number" step="0.5" min="0.5" value="1"></label>
+        <input type="file" id="tFile" accept="image/*">
+        <button class="btn btn--ghost" id="tBtn">Run test</button>
+        <pre id="tOut" style="white-space:pre-wrap;font-size:var(--text-xs)"></pre>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="po-admin.js"></script>
+</body>
+</html>

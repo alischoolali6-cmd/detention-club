@@ -2,8 +2,8 @@
 window.DC_CONFIG = {
   // "event" = Bahrain National Day event page (no online ordering). Change to "store" to bring the online store back.
   mode: "event",
-  // true = show the FC 27 PlayStation booking page (needs a live Supabase project, see SETUP-FC27.md).
-  bookingEnabled: true,
+  // true = show the Pre-order page (Quest School teachers and students, Benefit only). See SETUP-PREORDER.md.
+  preorderEnabled: true,
   supabaseUrl: "https://ghxdhdmtaeeymzdcdinu.supabase.co",
   supabaseAnonKey: "sb_publishable_N4JnMSJUhGT9fOwo5GJdmA_om3Hq_Su"
 };

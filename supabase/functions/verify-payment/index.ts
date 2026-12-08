@@ -1,5 +1,6 @@
 // Detention Club: verify-payment (Supabase Edge Function).
-// Reads a Benefit payment screenshot with Claude and, if every rule passes, confirms the FC 27 booking.
+// Reads a Benefit payment screenshot with Claude and, if every rule passes, confirms the pre-order
+// (body.kind = "preorder") or an old FC 27 booking (no kind).
 // The Anthropic key lives ONLY in this function's secrets (ANTHROPIC_API_KEY). It is never in the website.
 //
 // Rules a screenshot must pass (all of them):
@@ -123,7 +124,7 @@ export function evaluate(ex, ctx) {
   else if (age < -5) timeMsg = "The date and time on this payment look wrong.";
   add("time", age != null && age >= -5 && age <= ctx.windowMin, timeMsg, age == null ? "unreadable" : age.toFixed(1) + " min");
 
-  add("unique", !ctx.duplicate, "This payment was already used for another booking.");
+  add("unique", !ctx.duplicate, "This payment was already used before. Each payment can only be used once.");
 
   const conf = Number(ex.confidence);
   add("clarity", !isNaN(conf) && conf >= 0.6, "The screenshot is hard to read. Please upload a clearer one.", String(ex.confidence));
@@ -173,7 +174,7 @@ export const SYSTEM_PROMPT =
   "Always answer by calling the report_receipt tool.";
 
 export async function callAnthropic({ apiKey, model, mediaType, base64, expectedFils, fetchImpl }) {
-  const expected = expectedFils ? "This customer booked and must have paid at least " + bd(expectedFils) + " (" + (Number(expectedFils) / 1000) + " BHD). Less is not enough; more is fine. Still report the amount exactly as it appears in the image, even if it is different. " : "";
+  const expected = expectedFils ? "This customer ordered and must have paid at least " + bd(expectedFils) + " (" + (Number(expectedFils) / 1000) + " BHD). Less is not enough; more is fine. Still report the amount exactly as it appears in the image, even if it is different. " : "";
   const res = await (fetchImpl || fetch)("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
@@ -221,12 +222,12 @@ export async function handleRequest(body, deps) {
   if (img.error) return { ok: false, error: "bad_image", message: img.error };
 
   const settings = await deps.getSettings();
-  if (!settings || !settings.iban) return { ok: false, error: "not_configured", message: "Benefit checking is not set up yet. Please choose cash." };
+  if (!settings || !settings.iban) return { ok: false, error: "not_configured", message: "Benefit checking is not set up yet." };
 
   // ----- admin test mode: nothing is saved, no booking is touched -----
   if (body.dry_run) {
     if (!(await deps.isAdmin())) return { ok: false, error: "forbidden", message: "Admin only." };
-    const expectedFils = Number(body.expected_fils) || settings.price_fils;
+    const expectedFils = Number(body.expected_fils) || settings.price_fils || 500;
     let ex;
     try { ex = await deps.extract({ mediaType: img.mediaType, base64: img.b64, expectedFils }); }
     catch (e) { return { ok: false, error: "checker_unavailable", message: String(e.message || e) }; }
@@ -238,17 +239,17 @@ export async function handleRequest(body, deps) {
   const booking = await deps.getBooking(String(body.code || "").toUpperCase().trim());
   const tokenHash = await sha256Hex(String(body.token || ""));
   if (!booking || !booking.claim_token_hash || !safeEqual(tokenHash, booking.claim_token_hash)) {
-    return { ok: false, error: "bad_booking", message: "We could not find this booking. Please start again." };
+    return { ok: false, error: "bad_booking", message: "We could not find this order. Please start again." };
   }
-  if (booking.status === "booked" && booking.paid) return { ok: true, already: true, status: "booked", code: booking.code };
+  if (booking.paid) return { ok: true, already: true, status: "paid", code: booking.code };
   const holdOk = booking.hold_expires_at && new Date(booking.hold_expires_at).getTime() > now;
   if (booking.status !== "pending_payment" || !holdOk) {
-    return { ok: false, error: "not_pending", message: "This booking is no longer waiting for payment (it may have expired). Please start a new booking." };
+    return { ok: false, error: "not_pending", message: "This order is no longer waiting for payment (the time to pay ran out). Please start again." };
   }
   if (booking.method !== "benefit") return { ok: false, error: "not_benefit", message: "This booking is a cash booking." };
 
   const used = await deps.countAttempts(booking.id);
-  if (used >= MAX_ATTEMPTS) return { ok: false, error: "too_many", message: "You have used all " + MAX_ATTEMPTS + " tries. Please see our staff at the stall, or start a new booking and pay cash." };
+  if (used >= MAX_ATTEMPTS) return { ok: false, error: "too_many", message: "You have used all " + MAX_ATTEMPTS + " tries. Please contact Detention Club on Instagram with your screenshot." };
   const perHour = await deps.countAiLastHour();
   if (perHour >= (deps.maxPerHour || 150)) return { ok: false, error: "busy", message: "Many people are paying right now. Please try again in a few minutes." };
 
@@ -258,14 +259,14 @@ export async function handleRequest(body, deps) {
 
   if (await deps.imageHashUsed(hash)) {
     await deps.recordAttempt({ booking, aiCalled: false, passed: false, reasons: ["duplicate_image"], extraction: null, path, hash });
-    return { ok: false, error: "rejected", reasons: ["This screenshot was already used for another booking."], attempts_left: MAX_ATTEMPTS - used };
+    return { ok: false, error: "rejected", reasons: ["This screenshot was already used before. Each payment can only be used once."], attempts_left: MAX_ATTEMPTS - used };
   }
 
   let ex;
   try { ex = await deps.extract({ mediaType: img.mediaType, base64: img.b64, expectedFils: booking.amount_fils }); }
   catch (e) {
     await deps.recordAttempt({ booking, aiCalled: false, passed: false, reasons: ["checker_error: " + String(e.message || e).slice(0, 120)], extraction: null, path, hash });
-    return { ok: false, error: "checker_unavailable", message: "Our payment checker is not available right now. Your spot is still held for a few minutes. Please show your screenshot to our staff at the stall, or choose cash." };
+    return { ok: false, error: "checker_unavailable", message: "Our payment checker is not available right now. Please try again in a few minutes, or contact Detention Club on Instagram with your screenshot." };
   }
 
   const fp = await fingerprintOf(ex);
@@ -278,9 +279,9 @@ export async function handleRequest(body, deps) {
   }
   const saved = await deps.markBooked(booking, { hash, fingerprint: fp, reference: normRef(ex.reference) || null, info: ex, path });
   if (!saved.ok) {
-    return { ok: false, error: "rejected", reasons: [saved.duplicate ? "This payment was already used for another booking." : "We could not confirm your booking. Please see our staff."], attempts_left: Math.max(0, MAX_ATTEMPTS - used - 1) };
+    return { ok: false, error: "rejected", reasons: [saved.duplicate ? "This payment was already used before. Each payment can only be used once." : "We could not confirm your order. Please contact us on Instagram."], attempts_left: Math.max(0, MAX_ATTEMPTS - used - 1) };
   }
-  return { ok: true, status: "booked", code: booking.code };
+  return { ok: true, status: "paid", code: booking.code };
 }
 
 // ---------- Supabase Edge Function runtime ----------
@@ -303,9 +304,21 @@ if (typeof Deno !== "undefined" && Deno.serve) {
       const body = await req.json();
       const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
       const model = Deno.env.get("FC_MODEL") || "claude-haiku-5-5";
+      const PO = body && body.kind === "preorder";
+      const T = PO
+        ? { settings: "po_settings", main: "po_orders", attempts: "po_attempts", fk: "order_id", paidStatus: "paid" }
+        : { settings: "fc_settings", main: "fc_bookings", attempts: "fc_attempts", fk: "booking_id", paidStatus: "booked" };
+      const PAY_TABLES = ["po_orders", "fc_bookings"];   // a payment can be used only once across both
+      async function anyRow(col, val) {
+        for (const t of PAY_TABLES) {
+          const { data, error } = await db.from(t).select("id").eq(col, val).limit(1);
+          if (!error && data && data.length) return true;
+        }
+        return false;
+      }
       const deps = {
         maxPerHour: Number(Deno.env.get("FC_MAX_AI_PER_HOUR")) || 150,
-        async getSettings() { const { data } = await db.from("fc_settings").select("*").eq("id", 1).maybeSingle(); return data; },
+        async getSettings() { const { data } = await db.from(T.settings).select("*").eq("id", 1).maybeSingle(); return data; },
         async isAdmin() {
           const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
           if (!jwt) return false;
@@ -314,23 +327,28 @@ if (typeof Deno !== "undefined" && Deno.serve) {
         },
         async getBooking(code) {
           if (!code) return null;
-          const { data } = await db.from("fc_bookings").select("id,code,status,method,paid,amount_fils,claim_token_hash,hold_expires_at").eq("code", code).maybeSingle();
-          return data;
+          const cols = PO ? "id,code,status,paid,amount_fils,claim_token_hash,hold_expires_at" : "id,code,status,method,paid,amount_fils,claim_token_hash,hold_expires_at";
+          const { data } = await db.from(T.main).select(cols).eq("code", code).maybeSingle();
+          return data && PO ? { ...data, method: "benefit" } : data;
         },
         async countAttempts(id) {
-          const { count } = await db.from("fc_attempts").select("id", { count: "exact", head: true }).eq("booking_id", id).eq("ai_called", true);
+          const { count } = await db.from(T.attempts).select("id", { count: "exact", head: true }).eq(T.fk, id).eq("ai_called", true);
           return count || 0;
         },
         async countAiLastHour() {
           const since = new Date(Date.now() - 3600_000).toISOString();
-          const { count } = await db.from("fc_attempts").select("id", { count: "exact", head: true }).eq("ai_called", true).gte("at", since);
-          return count || 0;
+          let n = 0;
+          for (const t of ["po_attempts", "fc_attempts"]) {
+            const { count } = await db.from(t).select("id", { count: "exact", head: true }).eq("ai_called", true).gte("at", since);
+            n += count || 0;
+          }
+          return n;
         },
         async extendHold(id, minutes) {
-          const { data } = await db.from("fc_bookings").select("hold_expires_at").eq("id", id).maybeSingle();
+          const { data } = await db.from(T.main).select("hold_expires_at").eq("id", id).maybeSingle();
           const target = Date.now() + minutes * 60000;
           const cur = data && data.hold_expires_at ? new Date(data.hold_expires_at).getTime() : 0;
-          if (cur < target) await db.from("fc_bookings").update({ hold_expires_at: new Date(target).toISOString() }).eq("id", id).eq("status", "pending_payment");
+          if (cur < target) await db.from(T.main).update({ hold_expires_at: new Date(target).toISOString() }).eq("id", id).eq("status", "pending_payment");
         },
         async storeScreenshot(booking, bytes, mediaType) {
           const ext = mediaType === "image/png" ? "png" : mediaType === "image/webp" ? "webp" : "jpg";
@@ -338,33 +356,29 @@ if (typeof Deno !== "undefined" && Deno.serve) {
           const { error } = await db.storage.from("fc-payments").upload(path, bytes, { contentType: mediaType });
           return error ? null : path;
         },
-        async imageHashUsed(hash) {
-          const { data } = await db.from("fc_bookings").select("id").eq("payment_hash", hash).limit(1);
-          return !!(data && data.length);
-        },
+        async imageHashUsed(hash) { return await anyRow("payment_hash", hash); },
         async paymentUsed(ex) {
           const ref = normRef(ex.reference);
-          if (ref.length >= 6) {
-            const { data } = await db.from("fc_bookings").select("id").eq("payment_ref", ref).limit(1);
-            if (data && data.length) return true;
-          }
+          if (ref.length >= 6 && await anyRow("payment_ref", ref)) return true;
           const dt = String(ex.transaction_datetime || "").trim();
           if (!dt) return false;
-          const { data } = await db.from("fc_bookings").select("payment_info").eq("paid", true).eq("payment_info->>transaction_datetime", dt).limit(50);
-          return (data || []).some((r) => samePayment(ex, r.payment_info));
+          for (const t of PAY_TABLES) {
+            const { data } = await db.from(t).select("payment_info").eq("paid", true).eq("payment_info->>transaction_datetime", dt).limit(50);
+            if ((data || []).some((r) => samePayment(ex, r.payment_info))) return true;
+          }
+          return false;
         },
-        async fingerprintUsed(fp) {
-          const { data } = await db.from("fc_bookings").select("id").eq("payment_fingerprint", fp).limit(1);
-          return !!(data && data.length);
-        },
+        async fingerprintUsed(fp) { return await anyRow("payment_fingerprint", fp); },
         async recordAttempt(a) {
-          await db.from("fc_attempts").insert({ booking_id: a.booking.id, ai_called: a.aiCalled, passed: a.passed, reasons: a.reasons, extraction: a.extraction, screenshot_path: a.path, image_hash: a.hash });
+          await db.from(T.attempts).insert({ [T.fk]: a.booking.id, ai_called: a.aiCalled, passed: a.passed, reasons: a.reasons, extraction: a.extraction, screenshot_path: a.path, image_hash: a.hash });
         },
         async markBooked(booking, d) {
-          const { data, error } = await db.from("fc_bookings").update({
-            status: "booked", paid: true, paid_at: new Date().toISOString(), hold_expires_at: null,
+          const upd = {
+            status: T.paidStatus, paid: true, paid_at: new Date().toISOString(), hold_expires_at: null,
             payment_hash: d.hash, payment_fingerprint: d.fingerprint, payment_ref: d.reference, payment_info: d.info, screenshot_path: d.path,
-          }).eq("id", booking.id).eq("status", "pending_payment").select("id");
+          };
+          if (PO) upd.paid_fils = d.info && d.info.amount_bhd != null ? Math.round(Number(d.info.amount_bhd) * 1000) : booking.amount_fils;
+          const { data, error } = await db.from(T.main).update(upd).eq("id", booking.id).eq("status", "pending_payment").select("id");
           if (error) return { ok: false, duplicate: error.code === "23505" };
           return { ok: !!(data && data.length) };
         },

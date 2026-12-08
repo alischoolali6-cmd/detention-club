@@ -566,3 +566,15 @@ html[data-booking="on"] a.btn[data-fc]{ display:inline-flex; }
 @keyframes fc-spin{ to{ transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce){ .fc-spin{ animation-duration:2.4s; } }
 .fc-timer{ font-family:var(--font-outlier); font-size:1.15em; }
+
+/* ===== Pre-orders ===== */
+.po-list{ display:grid; gap:10px; }
+.po-item{ display:grid; grid-template-columns:64px 1fr auto; gap:var(--space-sm); align-items:center; border:var(--border-w) solid var(--color-ink); border-radius:14px; padding:8px; background:var(--color-paper); }
+.po-item.is-on{ background:var(--color-yellow); box-shadow:3px 3px 0 var(--color-ink); }
+.po-item img, .po-ph{ width:64px; height:64px; object-fit:cover; border-radius:10px; border:2px solid var(--color-ink); background:var(--color-paper-2); display:block; }
+.po-item__info{ display:grid; gap:2px; min-width:0; } .po-item__info b{ line-height:1.2; } .po-item__info span{ font-weight:800; font-size:var(--text-sm); }
+.po-qty{ display:flex; align-items:center; gap:6px; }
+.po-qty button{ width:40px; height:40px; border:var(--border-w) solid var(--color-ink); border-radius:50%; background:var(--color-paper); font:inherit; font-size:1.3rem; font-weight:800; color:var(--color-ink); cursor:pointer; line-height:1; }
+.po-qty button:disabled{ opacity:.35; cursor:default; }
+.po-qty output{ min-width:1.4em; text-align:center; font-weight:800; font-size:var(--text-md); }
+.spin{ display:inline-block; width:1em; height:1em; border:3px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; } @keyframes spin{ to{ transform:rotate(360deg); } }

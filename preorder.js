@@ -1,0 +1,228 @@
+/* Pre-orders for the Quest School community: pick items, teacher/student details, Benefit payment checked by Claude on the server. */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = "dc_po_order";
+  var cfg = null, qty = {}, hold = null, shot = null, timerT = null, busy = false;
+
+  DC.mountChrome();
+  DC.logView();
+
+  function esc(s) { return DC.esc(s); }
+  function bd(f) { return (Number(f) / 1000).toFixed(3) + " BD"; }
+  function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 2800); }
+  function errText(e) { return ((e && e.message) || "Something went wrong. Please try again.").replace(/^.*?:\s*/, ""); }
+  function who() { var r = document.querySelector('input[name="who"]:checked'); return r ? r.value : null; }
+  function section() { var r = document.querySelector('input[name="section"]:checked'); return r ? r.value : null; }
+  function products() { return (cfg && cfg.products) || []; }
+  function lines() { return products().filter(function (p) { return qty[p.id] > 0; }).map(function (p) { return { id: p.id, name: p.name, price_fils: p.price_fils, qty: qty[p.id] }; }); }
+  function total() { return lines().reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0); }
+  function ibanPretty(s) { return String(s || "").replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim(); }
+  function phoneOf(ccId, id) { var d = $(id).value.replace(/[^0-9]/g, ""); return d ? $(ccId).value + d : ""; }
+
+  /* ---------- start ---------- */
+  function ready() { return !!(DC.sb && window.DC_CONFIG && DC_CONFIG.preorderEnabled); }
+  function showNotReady() { $("notReady").hidden = false; $("formArea").hidden = true; }
+
+  function init() {
+    $("notReady").hidden = true;
+    if (!ready()) { showNotReady(); return Promise.resolve(); }
+    return DC.sb.rpc("po_get_config").then(function (r) {
+      if (r.error || !r.data) { showNotReady(); return; }
+      cfg = r.data;
+      if (!cfg.orders_open) { $("notReady").textContent = "Pre-orders are closed right now. Follow us on Instagram to know when they open."; showNotReady(); return; }
+      var cc = (window.DC_COUNTRIES || [["Bahrain", "+973"]]).map(function (c) { return '<option value="' + c[1] + '"' + (c[0] === "Bahrain" ? " selected" : "") + ">" + esc(c[0]) + " (" + c[1] + ")</option>"; }).join("");
+      $("tCC").innerHTML = cc; $("sCC").innerHTML = cc;
+      $("ibanText").textContent = ibanPretty(cfg.iban); $("accName").textContent = cfg.account_name ? "Account name: " + cfg.account_name : "";
+      if (cfg.delivery_text) $("doneNote").textContent = cfg.delivery_text;
+      $("formArea").hidden = false; $("findArea").hidden = false;
+      renderProducts();
+      return resume();
+    }, showNotReady);
+  }
+  window.__poInit = init;
+
+  /* ---------- 1. items ---------- */
+  function renderProducts() {
+    $("prodList").innerHTML = products().map(function (p) {
+      var n = qty[p.id] || 0;
+      return '<div class="po-item' + (n ? " is-on" : "") + '">' +
+        (p.image ? '<img src="' + esc(p.image) + '" alt="" loading="lazy">' : '<span class="po-ph"></span>') +
+        '<div class="po-item__info"><b>' + esc(p.name) + "</b><span>" + bd(p.price_fils) + "</span></div>" +
+        '<div class="po-qty"><button type="button" data-dec="' + p.id + '" aria-label="Remove one ' + esc(p.name) + '"' + (n ? "" : " disabled") + ">−</button><output>" + n + '</output><button type="button" data-inc="' + p.id + '" aria-label="Add one ' + esc(p.name) + '">+</button></div></div>';
+    }).join("");
+    var ls = lines(), count = ls.reduce(function (a, l) { return a + l.qty; }, 0);
+    var sum = count ? "<b>" + count + " item" + (count > 1 ? "s" : "") + "</b> · <b>" + bd(total()) + "</b>" : "Nothing added yet.";
+    $("summary").innerHTML = sum;
+    document.querySelectorAll("[data-sum]").forEach(function (x) {
+      x.innerHTML = ls.map(function (l) { return esc(l.qty + " × " + l.name) + " <span class=\"muted\">" + bd(l.price_fils * l.qty) + "</span>"; }).join("<br>") + (count ? "<br><b>Total: " + bd(total()) + "</b>" : "");
+    });
+    $("payAmount").textContent = bd(hold ? hold.amount_fils : total()); $("payAmount2").textContent = bd(hold ? hold.amount_fils : total());
+  }
+  $("prodList").addEventListener("click", function (e) {
+    if (hold) return;
+    var inc = e.target.closest("[data-inc]"), dec = e.target.closest("[data-dec]");
+    if (inc) { var id = inc.dataset.inc; if ((qty[id] || 0) >= (cfg.max_qty_per_item || 10)) { toast("You can order up to " + cfg.max_qty_per_item + " of each item."); return; } qty[id] = (qty[id] || 0) + 1; }
+    else if (dec) { var d = dec.dataset.dec; qty[d] = Math.max(0, (qty[d] || 0) - 1); }
+    else return;
+    renderProducts();
+  });
+
+  /* ---------- steps ---------- */
+  function go(step) {
+    document.querySelectorAll("#formArea [data-step]").forEach(function (x) { x.hidden = x.dataset.step !== String(step); });
+    document.querySelectorAll("#stepBar li").forEach(function (li) { var k = +li.dataset.s; li.className = k < step ? "is-done" : k === step ? "is-on" : ""; });
+    $("poIntro").hidden = step !== 1;
+    $("formArea").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("next1").addEventListener("click", function () { if (!total()) { toast("Add at least one item first."); return; } go(2); });
+
+  document.querySelectorAll('input[name="who"]').forEach(function (r) {
+    r.addEventListener("change", function () { $("teacherForm").hidden = who() !== "teacher"; $("studentForm").hidden = who() !== "student"; $("err2").textContent = ""; });
+  });
+  function details() {
+    var w = who();
+    if (!w) return { error: "Choose Teacher or Student." };
+    if (w === "teacher") {
+      var tp = phoneOf("tCC", "tPhone");
+      if ($("tName").value.trim().length < 3) return { error: "Please enter your name." };
+      if ($("tSubject").value.trim().length < 2) return { error: "Please enter what you teach." };
+      if (!section()) return { error: "Choose Senior School or Junior School." };
+      if (tp && $("tPhone").value.replace(/[^0-9]/g, "").length < 8) return { error: "Please check your phone number, or leave it empty." };
+      return { type: "teacher", name: $("tName").value.trim(), phone: tp, subject: $("tSubject").value.trim(), section: section(), cls: "" };
+    }
+    var sp = phoneOf("sCC", "sPhone");
+    if ($("sName").value.trim().split(/\s+/).length < 2) return { error: "Please enter your full name (first and last name)." };
+    if ($("sClass").value.trim().length < 1) return { error: "Please enter your class and year." };
+    if ($("sPhone").value.replace(/[^0-9]/g, "").length < 8) return { error: "Please enter your phone number." };
+    return { type: "student", name: $("sName").value.trim(), phone: sp, subject: "", section: "", cls: $("sClass").value.trim() };
+  }
+  $("next2").addEventListener("click", function () { var d = details(); $("err2").textContent = d.error || ""; if (!d.error) go(3); });
+  document.querySelectorAll("[data-back]").forEach(function (b) { b.addEventListener("click", function () { if (!hold) go(+b.dataset.back); }); });
+
+  $("copyIban").addEventListener("click", function () {
+    var t = String(cfg.iban).replace(/\s+/g, "");
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("IBAN copied"); }, function () { toast("Press and hold the IBAN to copy it"); });
+  });
+
+  /* ---------- 3. pay ---------- */
+  $("startPay").addEventListener("click", function () {
+    var d = details(); $("err3").textContent = "";
+    if (d.error) { go(2); $("err2").textContent = d.error; return; }
+    if (!total()) { go(1); return; }
+    if (busy) return; busy = true; $("startPay").disabled = true; $("startPay").textContent = "Saving your order…";
+    DC.sb.rpc("po_create_order", { p_type: d.type, p_name: d.name, p_phone: d.phone, p_subject: d.subject, p_section: d.section, p_class: d.cls,
+      p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }) }).then(function (r) {
+      busy = false; $("startPay").disabled = false; $("startPay").textContent = "I'm ready to pay";
+      if (r.error) { $("err3").textContent = errText(r.error); return; }
+      var o = { code: r.data.code, token: r.data.claim_token, amount_fils: r.data.amount_fils, items: r.data.items, hold_expires_at: r.data.hold_expires_at, name: d.name, phone: d.phone };
+      remember(o); enterPaying(o);
+    });
+  });
+
+  function enterPaying(o) {
+    hold = o;
+    (o.items || []).forEach(function (l) { qty[l.id] = l.qty; });
+    $("formArea").hidden = false; $("doneArea").hidden = true;
+    go(3); $("startPay").hidden = true; $("back3").hidden = true; $("uploadBox").hidden = false;
+    renderProducts(); tick(); clearInterval(timerT); timerT = setInterval(tick, 1000);
+  }
+  function tick() {
+    if (!hold) return;
+    var left = Math.floor((new Date(hold.hold_expires_at).getTime() - Date.now()) / 1000);
+    if (left <= 0) { expired(); return; }
+    $("holdNotice").innerHTML = "Please pay and upload your screenshot within <b>" + String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0") + "</b>.";
+  }
+  function expired() {
+    clearInterval(timerT); forget();
+    hold = null; shot = null; $("uploadBox").hidden = true; $("startPay").hidden = false; $("back3").hidden = false;
+    $("err3").textContent = "The time to pay ran out. If you have not paid yet, press the button to try again."; $("shotFile").value = ""; $("shotPreview").hidden = true; $("okBtn").disabled = true;
+  }
+
+  $("shotFile").addEventListener("change", function () {
+    var f = this.files[0]; shot = null; $("okBtn").disabled = true; $("shotPreview").hidden = true; $("checkResult").innerHTML = "";
+    if (!f) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { $("checkResult").innerHTML = '<p class="err">Please choose a PNG or JPG screenshot.</p>'; return; }
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      var data = c.toDataURL("image/jpeg", 0.9);
+      shot = { media_type: "image/jpeg", base64: data.split(",")[1] };
+      $("shotPreview").src = data; $("shotPreview").hidden = false; $("okBtn").disabled = !hold;
+    };
+    img.onerror = function () { $("checkResult").innerHTML = '<p class="err">We could not open that image. Please try another screenshot.</p>'; };
+    img.src = url;
+  });
+
+  $("okBtn").addEventListener("click", function () {
+    if (!hold || !shot || busy) return;
+    busy = true; $("okBtn").disabled = true; $("okBtn").innerHTML = '<span class="spin" aria-hidden="true"></span> Checking your payment…';
+    $("checkResult").innerHTML = '<p class="muted">Checking your screenshot. This takes a few seconds, please wait.</p>';
+    var back = function () { busy = false; $("okBtn").textContent = "OK, check my payment"; $("okBtn").disabled = !shot; };
+    DC.sb.functions.invoke("verify-payments", { body: { kind: "preorder", code: hold.code, token: hold.token, image_base64: shot.base64, media_type: shot.media_type } }).then(function (r) {
+      var d = r.data;
+      if (r.error || !d) { $("checkResult").innerHTML = '<p class="err">We could not reach the payment checker. Check your internet and try again.</p>'; back(); return; }
+      if (d.ok) { finish(); return; }
+      if (d.error === "rejected") {
+        $("checkResult").innerHTML = '<div class="notice" style="background:var(--color-paper-2)"><b>We could not confirm this payment.</b><ul style="margin:6px 0 0;padding-left:1.1rem">' +
+          (d.reasons || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
+          (d.attempts_left != null ? '<p style="margin-top:6px">' + (d.attempts_left > 0 ? "You have " + d.attempts_left + " more " + (d.attempts_left === 1 ? "try" : "tries") + "." : "You have no tries left. Please contact us on Instagram with your screenshot.") + "</p>" : "") + "</div>";
+        $("shotFile").value = ""; shot = null; $("shotPreview").hidden = true; busy = false; $("okBtn").textContent = "OK, check my payment"; $("okBtn").disabled = true; return;
+      }
+      if (d.error === "not_pending") { $("checkResult").innerHTML = '<p class="err">' + esc(d.message) + "</p>"; busy = false; $("okBtn").textContent = "OK, check my payment"; expired(); return; }
+      $("checkResult").innerHTML = '<p class="err">' + esc(d.message || "Something went wrong. Please try again.") + "</p>"; back();
+    }, function () { $("checkResult").innerHTML = '<p class="err">We could not reach the payment checker. Check your internet and try again.</p>'; back(); });
+  });
+
+  function finish() {
+    var o = hold; clearInterval(timerT); forget(); hold = null; busy = false; $("okBtn").textContent = "OK, check my payment";
+    showDone(o);
+  }
+
+  /* ---------- 4. done ---------- */
+  function showDone(o) {
+    $("formArea").hidden = true; $("poIntro").hidden = true; $("doneArea").hidden = false; $("findArea").hidden = false;
+    $("doneWho").textContent = o.name || "Thank you!";
+    $("doneItems").innerHTML = (o.items || []).map(function (l) { return "<li><span>" + esc(l.qty + " × " + l.name) + "</span><span><b>" + bd(l.price_fils * l.qty) + "</b></span></li>"; }).join("") +
+      "<li><span><b>Total paid</b></span><span><b>" + bd(o.amount_fils) + "</b></span></li>";
+    if (o.phone) $("findPhone").value = o.phone;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  $("newOrder").addEventListener("click", function () {
+    forget(); qty = {}; hold = null; shot = null;
+    $("doneArea").hidden = true; $("formArea").hidden = false; $("startPay").hidden = false; $("back3").hidden = false; $("uploadBox").hidden = true;
+    $("shotFile").value = ""; $("shotPreview").hidden = true; $("checkResult").innerHTML = ""; $("err3").textContent = "";
+    renderProducts(); go(1);
+  });
+
+  function remember(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
+  function forget() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function resume() {
+    var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    if (!s || !s.code || !s.token) return;
+    return DC.sb.rpc("po_my_order", { p_code: s.code, p_token: s.token }).then(function (r) {
+      var o = r.data; if (!o) { forget(); return; }
+      if (o.status === "pending_payment" && new Date(o.hold_expires_at) > new Date()) enterPaying({ code: o.code, token: s.token, amount_fils: o.amount_fils, items: o.items, hold_expires_at: o.hold_expires_at, name: s.name, phone: s.phone });
+      else if (o.paid) { forget(); showDone({ name: s.name, phone: s.phone, items: o.items, amount_fils: o.amount_fils }); }
+      else forget();
+    });
+  }
+
+  /* ---------- find my order ---------- */
+  var LBL = { paid: "Paid · being prepared", delivered: "Delivered" };
+  $("findForm").addEventListener("submit", function (e) {
+    e.preventDefault(); $("findErr").textContent = ""; $("findResult").innerHTML = "";
+    DC.sb.rpc("po_lookup_phone", { p_phone: $("findPhone").value }).then(function (r) {
+      var list = r.data || [];
+      if (r.error || !list.length) { $("findErr").textContent = "We could not find a paid order with that phone number."; return; }
+      $("findResult").innerHTML = list.map(function (o) {
+        return '<div class="form-card" style="max-width:30rem;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>' + esc(o.name) + " · " + new Date(o.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + '</b><span class="status ' + (o.status === "delivered" ? "delivered" : "ready") + '">' + esc(LBL[o.status] || o.status) + '</span></div><ul class="items-list">' +
+          (o.items || []).map(function (l) { return "<li><span>" + esc(l.qty + " × " + l.name) + "</span><span>" + bd(l.price_fils * l.qty) + "</span></li>"; }).join("") + "</ul><p><b>Total " + bd(o.amount_fils) + "</b></p></div>";
+      }).join("");
+    });
+  });
+
+  init();
+})();

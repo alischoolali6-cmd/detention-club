@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pre-order — Detention Club</title>
+<meta name="description" content="Pre-order Detention Club squishies and fun toys. For Quest School teachers and students. Pay by Benefit, delivered at school in 1-2 days.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="chrome-header"></div>
+
+<main class="wrap page">
+  <h1>Pre-order</h1>
+  <div id="poIntro">
+    <p class="muted" style="max-width:56ch;font-size:var(--text-md)">Order your favourite toys now and we deliver them to you at Quest School in 1-2 days.</p>
+    <div class="fc-chips"><span class="fc-chip">Quest School community only</span><span class="fc-chip">Teachers &amp; students</span><span class="fc-chip">Benefit only</span><span class="fc-chip">Delivered in 1-2 days</span></div>
+    <section class="fc-good" aria-label="Good to know">
+      <h2>Good to know</h2>
+      <ul class="fc-rules">
+        <li>Pre-orders are only for <b>Quest School</b> teachers and students.</li>
+        <li>Payment is by <b>Benefit only</b>. Upload the screenshot of your payment and it is checked straight away.</li>
+        <li>We deliver your order to you at school within <b>1-2 days</b>.</li>
+        <li>Your payment screenshot is only used to check your payment.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div id="notReady" class="notice" hidden style="margin-top:var(--space-lg)">Pre-orders open soon. Follow us on Instagram to know when.</div>
+
+  <div id="formArea" hidden>
+    <ol class="fc-bar" id="stepBar" aria-label="Order steps">
+      <li data-s="1" class="is-on"><b>1</b>Items</li><li data-s="2"><b>2</b>Details</li><li data-s="3"><b>3</b>Pay</li><li data-s="4"><b>4</b>Done</li>
+    </ol>
+
+    <!-- 1. ITEMS -->
+    <section class="fc-step" data-step="1" aria-label="Choose your items">
+      <h2>Choose your items</h2>
+      <div class="po-list" id="prodList"></div>
+      <div class="fc-summary" id="summary" aria-live="polite">Nothing added yet.</div>
+      <div class="fc-nav"><button type="button" class="btn btn--block" id="next1">Next</button></div>
+    </section>
+
+    <!-- 2. WHO -->
+    <section class="fc-step" data-step="2" hidden aria-label="Your details">
+      <h2>Who are you?</h2>
+      <div class="fc-pay" role="radiogroup" aria-label="Teacher or student">
+        <label class="fc-pay__opt"><input type="radio" name="who" value="teacher"><span><b>Teacher</b><small>Quest School staff</small></span></label>
+        <label class="fc-pay__opt"><input type="radio" name="who" value="student"><span><b>Student</b><small>Quest School student</small></span></label>
+      </div>
+
+      <div class="form-card form-grid" id="teacherForm" hidden style="margin-top:var(--space-md)">
+        <label class="field">Your name<input id="tName" autocomplete="name" maxlength="80" placeholder="e.g. Ms Sarah Ahmed"></label>
+        <label class="field">What do you teach?<input id="tSubject" maxlength="60" placeholder="e.g. English, Year 3"></label>
+        <div class="field"><span>Where do you teach?</span>
+          <div class="fc-pay" style="margin-top:6px">
+            <label class="fc-pay__opt"><input type="radio" name="section" value="senior"><span><b>Senior School</b></span></label>
+            <label class="fc-pay__opt"><input type="radio" name="section" value="junior"><span><b>Junior School</b></span></label>
+          </div></div>
+        <div class="field"><span>Phone number <small class="muted">(optional)</small></span>
+          <div class="phone-row"><select id="tCC" aria-label="Country code"></select><input id="tPhone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="15" placeholder="e.g. 3XXX XXXX" aria-label="Phone number"></div></div>
+      </div>
+
+      <div class="form-card form-grid" id="studentForm" hidden style="margin-top:var(--space-md)">
+        <label class="field">Full name<input id="sName" autocomplete="name" maxlength="80" placeholder="First and last name"></label>
+        <label class="field">Class and year<input id="sClass" maxlength="30" placeholder="e.g. Year 8 B"></label>
+        <div class="field"><span>Phone number</span>
+          <div class="phone-row"><select id="sCC" aria-label="Country code"></select><input id="sPhone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="15" placeholder="e.g. 3XXX XXXX" aria-label="Phone number"></div></div>
+      </div>
+      <p class="err" id="err2" role="alert"></p>
+      <div class="fc-nav"><button type="button" class="btn btn--ghost" data-back="1">Back</button><button type="button" class="btn" id="next2">Next</button></div>
+    </section>
+
+    <!-- 3. PAY -->
+    <section class="fc-step" data-step="3" hidden aria-label="Pay with Benefit">
+      <h2>Pay with Benefit</h2>
+      <div class="fc-summary" data-sum></div>
+      <div class="form-card" style="display:grid;gap:var(--space-md)">
+        <div>
+          <p><b>Pay exactly <span id="payAmount"></span></b> by Benefit to this account:</p>
+          <div class="fc-iban"><div><small>IBAN</small><code id="ibanText"></code></div><button type="button" class="btn btn--ghost btn--sm" id="copyIban">Copy</button></div>
+          <p class="stock-note" id="accName"></p>
+        </div>
+        <p class="err" id="err3" role="alert"></p>
+        <button class="btn btn--block" id="startPay">I'm ready to pay</button>
+
+        <div id="uploadBox" hidden style="display:grid;gap:var(--space-md)">
+          <div class="notice" id="holdNotice"></div>
+          <div class="notice blue">Send <b id="payAmount2"></b> to the IBAN above, then upload the screenshot of the finished payment. It must show the amount, the IBAN, and the date and time, and be <b>less than 30 minutes old</b>.</div>
+          <label class="field">Screenshot of your Benefit payment<input id="shotFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <img id="shotPreview" alt="Your screenshot" hidden style="max-width:100%;max-height:280px;border:var(--border-w) solid var(--color-ink);border-radius:14px;object-fit:contain;background:var(--color-paper-2)">
+          <div id="checkResult"></div>
+          <button class="btn btn--block" id="okBtn" disabled>OK, check my payment</button>
+        </div>
+      </div>
+      <div class="fc-nav"><button type="button" class="btn btn--ghost" data-back="2" id="back3">Back</button></div>
+    </section>
+  </div>
+
+  <!-- 4. DONE -->
+  <section id="doneArea" hidden class="fc-done">
+    <div class="form-card" style="display:grid;gap:var(--space-md)">
+      <h2 style="font-size:var(--text-xl)">Your order is confirmed!</h2>
+      <p>Your payment was checked and confirmed. Thank you!</p>
+      <div class="code-box" id="doneWho" style="font-size:clamp(1.2rem,5vw,1.8rem)"></div>
+      <ul class="items-list" id="doneItems"></ul>
+      <div class="notice" id="doneNote">We will deliver your order to you at Quest School within 1-2 days.</div>
+      <div class="actions"><button class="btn btn--ghost" id="newOrder">Make another order</button><a class="btn btn--ig" href="https://www.instagram.com/detention_club67/" target="_blank" rel="noopener">Follow us on Instagram</a></div>
+    </div>
+  </section>
+
+  <!-- FIND MY ORDER -->
+  <section class="fc-step" aria-label="Find my order" id="findArea" hidden>
+    <h2>Find my order</h2>
+    <form class="form-card form-grid" id="findForm" style="max-width:30rem">
+      <label class="field">Phone number you ordered with<input id="findPhone" type="tel" inputmode="tel" maxlength="18" placeholder="e.g. 3XXX XXXX"></label>
+      <p class="err" id="findErr" role="alert"></p>
+      <button class="btn btn--sm" type="submit">Find</button>
+    </form>
+    <div id="findResult" style="margin-top:var(--space-md)"></div>
+  </section>
+</main>
+
+<div id="chrome-footer"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="countries.js"></script>
+<script src="shop.js"></script>
+<script src="preorder.js"></script>
+</body>
+</html>
