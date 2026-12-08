@@ -13,17 +13,17 @@
 <main class="wrap page">
   <h1>Pre-order</h1>
   <div id="poIntro">
-    <p class="muted" style="max-width:56ch;font-size:var(--text-md)">Order your favourite toys now and we deliver them to you at Quest School in 1-2 days.</p>
-    <div class="fc-chips"><span class="fc-chip">Quest School community only</span><span class="fc-chip">Teachers &amp; students</span><span class="fc-chip">Benefit only</span><span class="fc-chip">Delivered in 1-2 days</span></div>
-    <section class="fc-good" aria-label="Good to know">
-      <h2>Good to know</h2>
+    <p class="muted" style="max-width:56ch">Order now, we deliver to you at Quest School in 1-2 days.</p>
+    <div class="fc-chips"><span class="fc-chip">Quest School community only</span><span class="fc-chip">Benefit only</span><span class="fc-chip">Delivered in 1-2 days</span></div>
+    <details class="fc-good po-good" aria-label="Good to know">
+      <summary><b>Good to know</b> (delivery and payment)</summary>
       <ul class="fc-rules">
         <li>Pre-orders are only for <b>Quest School</b> teachers and students.</li>
         <li>Payment is by <b>Benefit only</b>. Upload the screenshot of your payment and it is checked straight away.</li>
         <li>We deliver your order to you at school within <b>1-2 days</b>.</li>
         <li>Your payment screenshot is only used to check your payment.</li>
       </ul>
-    </section>
+    </details>
   </div>
 
   <div id="notReady" class="notice" hidden style="margin-top:var(--space-lg)">Pre-orders open soon. Follow us on Instagram to know when.</div>
@@ -36,9 +36,7 @@
     <!-- 1. ITEMS -->
     <section class="fc-step" data-step="1" aria-label="Choose your items">
       <h2>Choose your items</h2>
-      <div class="po-list" id="prodList"></div>
-      <div class="fc-summary" id="summary" aria-live="polite">Nothing added yet.</div>
-      <div class="fc-nav"><button type="button" class="btn btn--block" id="next1">Next</button></div>
+      <div class="po-grid" id="prodList"></div>
     </section>
 
     <!-- 2. WHO -->
@@ -121,6 +119,9 @@
   </section>
 </main>
 
+<div class="po-bar" id="poBar" hidden>
+  <div class="po-bar__in wrap"><div id="summary" aria-live="polite">Nothing added yet.</div><button type="button" class="btn" id="next1">Next →</button></div>
+</div>
 <div id="chrome-footer"></div>
 <div class="toast" id="toast" role="status" hidden></div>
 

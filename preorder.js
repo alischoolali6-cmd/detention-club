@@ -35,7 +35,7 @@
       $("tCC").innerHTML = cc; $("sCC").innerHTML = cc;
       $("ibanText").textContent = ibanPretty(cfg.iban); $("accName").textContent = cfg.account_name ? "Account name: " + cfg.account_name : "";
       if (cfg.delivery_text) $("doneNote").textContent = cfg.delivery_text;
-      $("formArea").hidden = false; $("findArea").hidden = false;
+      $("formArea").hidden = false; $("findArea").hidden = false; $("poBar").hidden = false;
       renderProducts();
       return resume();
     }, showNotReady);
@@ -46,13 +46,17 @@
   function renderProducts() {
     $("prodList").innerHTML = products().map(function (p) {
       var n = qty[p.id] || 0;
-      return '<div class="po-item' + (n ? " is-on" : "") + '">' +
-        (p.image ? '<img src="' + esc(p.image) + '" alt="" loading="lazy">' : '<span class="po-ph"></span>') +
-        '<div class="po-item__info"><b>' + esc(p.name) + "</b><span>" + bd(p.price_fils) + "</span></div>" +
-        '<div class="po-qty"><button type="button" data-dec="' + p.id + '" aria-label="Remove one ' + esc(p.name) + '"' + (n ? "" : " disabled") + ">−</button><output>" + n + '</output><button type="button" data-inc="' + p.id + '" aria-label="Add one ' + esc(p.name) + '">+</button></div></div>';
+      return '<article class="po-card' + (n ? " is-on" : "") + '">' +
+        '<div class="po-card__img">' + (p.image ? '<img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy">' : "") + (n ? '<span class="po-card__badge">' + n + "</span>" : "") + "</div>" +
+        '<div class="po-card__body"><h3>' + esc(p.name) + '</h3><p class="po-card__price">' + bd(p.price_fils) + "</p>" +
+        (n
+          ? '<div class="po-qty"><button type="button" data-dec="' + p.id + '" aria-label="Remove one ' + esc(p.name) + '">−</button><output>' + n + '</output><button type="button" data-inc="' + p.id + '" aria-label="Add one ' + esc(p.name) + '">+</button></div>'
+          : '<button type="button" class="btn btn--sm po-add" data-inc="' + p.id + '">Add</button>') +
+        "</div></article>";
     }).join("");
     var ls = lines(), count = ls.reduce(function (a, l) { return a + l.qty; }, 0);
-    var sum = count ? "<b>" + count + " item" + (count > 1 ? "s" : "") + "</b> · <b>" + bd(total()) + "</b>" : "Nothing added yet.";
+    var sum = count ? "<small>" + count + " item" + (count > 1 ? "s" : "") + "</small><b>" + bd(total()) + "</b>" : "<small>Your order</small><b>Tap Add on an item</b>";
+    $("next1").disabled = !count;
     $("summary").innerHTML = sum;
     document.querySelectorAll("[data-sum]").forEach(function (x) {
       x.innerHTML = ls.map(function (l) { return esc(l.qty + " × " + l.name) + " <span class=\"muted\">" + bd(l.price_fils * l.qty) + "</span>"; }).join("<br>") + (count ? "<br><b>Total: " + bd(total()) + "</b>" : "");
@@ -73,6 +77,7 @@
     document.querySelectorAll("#formArea [data-step]").forEach(function (x) { x.hidden = x.dataset.step !== String(step); });
     document.querySelectorAll("#stepBar li").forEach(function (li) { var k = +li.dataset.s; li.className = k < step ? "is-done" : k === step ? "is-on" : ""; });
     $("poIntro").hidden = step !== 1;
+    $("poBar").hidden = step !== 1;
     $("formArea").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   $("next1").addEventListener("click", function () { if (!total()) { toast("Add at least one item first."); return; } go(2); });
@@ -183,7 +188,7 @@
 
   /* ---------- 4. done ---------- */
   function showDone(o) {
-    $("formArea").hidden = true; $("poIntro").hidden = true; $("doneArea").hidden = false; $("findArea").hidden = false;
+    $("formArea").hidden = true; $("poIntro").hidden = true; $("poBar").hidden = true; $("doneArea").hidden = false; $("findArea").hidden = false;
     $("doneWho").textContent = o.name || "Thank you!";
     $("doneItems").innerHTML = (o.items || []).map(function (l) { return "<li><span>" + esc(l.qty + " × " + l.name) + "</span><span><b>" + bd(l.price_fils * l.qty) + "</b></span></li>"; }).join("") +
       "<li><span><b>Total paid</b></span><span><b>" + bd(o.amount_fils) + "</b></span></li>";
