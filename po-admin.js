@@ -74,8 +74,8 @@
       return '<div class="form-card" style="margin-bottom:10px;display:grid;gap:6px">' +
         '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>' + esc(o.name) + '</b><span class="status ' + (o.status === "delivered" ? "delivered" : o.status === "paid" ? "ready" : "received") + '">' + LBL[o.status] + "</span></div>" +
         "<div><small>" + whoLine(o) + (o.phone ? " · " + esc(o.phone) : " · no phone") + " · " + when(o.created_at) + " · " + esc(o.code) + "</small></div>" +
-        '<ul class="items-list" style="margin:0">' + (o.items || []).map(function (l) { return "<li><span>" + esc(l.qty + " × " + l.name) + "</span><span>" + bd(l.price_fils * l.qty) + "</span></li>"; }).join("") +
-        (o.discount_fils ? "<li><span>Promo " + esc(o.promo_code || "") + "</span><span>−" + bd(o.discount_fils) + "</span></li>" : "") +
+        '<ul class="items-list" style="margin:0">' + (o.items || []).map(function (l) { return "<li><span>" + (l.free ? "🎁 " : "") + esc(l.qty + " × " + l.name) + "</span><span>" + (l.free ? "FREE" : bd(l.price_fils * l.qty)) + "</span></li>"; }).join("") +
+        (o.discount_fils && o.promo_code ? "<li><span>Promo " + esc(o.promo_code || "") + "</span><span>−" + bd(o.discount_fils) + "</span></li>" : "") +
         "<li><span><b>Total</b></span><span><b>" + bd(o.amount_fils) + "</b>" + extra + "</span></li></ul>" +
         '<div class="actions">' +
           (o.status === "paid" ? '<button class="btn btn--sm" data-act="deliver" data-id="' + o.id + '">Delivered</button>' : "") +
@@ -137,31 +137,86 @@
 
   /* ---------- promo codes ---------- */
   var promos = [];
-  $("pmKind").addEventListener("change", function () { $("pmValLbl").firstChild.textContent = $("pmKind").value === "percent" ? "How much off (%)" : "How much off (BD)"; $("pmVal").step = $("pmKind").value === "percent" ? "1" : "0.1"; });
+  function pname(id) { var p = items.filter(function (x) { return x.id === +id; })[0]; return p ? p.name : "item " + id; }
+  function describe(p) {
+    if (p.kind === "percent") return p.value + "% off the whole order";
+    if (p.kind === "fixed") return bd(p.value) + " off the whole order";
+    if (p.kind === "item_percent") {
+      var which = p.product_ids && p.product_ids.length ? p.product_ids.map(pname).join(" / ") : "any item (cheapest first)";
+      return (p.value === 100 ? "FREE" : p.value + "% off") + " " + (p.item_qty ? p.item_qty + " × " : "all ") + which;
+    }
+    if (p.kind === "free_items") return "Free gift: " + (p.gifts || []).map(function (g) { return g.qty + " × " + pname(g.id); }).join(", ");
+    return p.kind;
+  }
+  function rulesOf(p) {
+    return [p.for_type ? p.for_type + "s only" : "", p.once_per_phone ? "once per phone" : "", p.min_fils ? "over " + bd(p.min_fils) : "", p.max_uses ? "max " + p.max_uses + " orders" : "",
+      p.expires_at ? "ends " + new Date(p.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""].filter(Boolean).join(", ") || "none";
+  }
+  function giftRow() {
+    if (!items.length) { toast("Items are still loading. Try again."); return; }
+    var d = document.createElement("div"); d.className = "pm-gift";
+    d.innerHTML = '<select>' + items.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + " (" + bd(p.price_fils) + ")</option>"; }).join("") + '</select><input type="number" min="1" value="1" aria-label="How many"><button type="button" class="btn btn--ghost btn--sm" aria-label="Remove gift">✕</button>';
+    d.querySelector("button").addEventListener("click", function () { d.remove(); preview(); });
+    d.addEventListener("change", preview);
+    $("pmGifts").appendChild(d);
+  }
+  function formPromo() {
+    var kind = $("pmKind").value, v = +$("pmVal").value, row = { kind: kind, value: 0, product_ids: null, item_qty: null, gifts: null };
+    if (kind === "percent" || kind === "item_percent") row.value = Math.round(v);
+    if (kind === "fixed") row.value = Math.round(v * 1000);
+    if (kind === "item_percent") {
+      row.product_ids = [].slice.call(document.querySelectorAll("#pmItems input:checked")).map(function (c) { return +c.value; });
+      if (!row.product_ids.length) row.product_ids = null;
+      row.item_qty = +$("pmQty").value ? Math.round(+$("pmQty").value) : null;
+    }
+    if (kind === "free_items") row.gifts = [].slice.call(document.querySelectorAll("#pmGifts .pm-gift")).map(function (g) { return { id: +g.querySelector("select").value, qty: Math.max(1, Math.round(+g.querySelector("input").value || 1)) }; });
+    row.for_type = $("pmFor").value || null; row.once_per_phone = $("pmOnce").checked;
+    row.min_fils = Math.round((+$("pmMin").value || 0) * 1000);
+    row.max_uses = +$("pmMax").value ? Math.round(+$("pmMax").value) : null;
+    row.expires_at = $("pmEnd").value ? new Date($("pmEnd").value + "T23:59:59+03:00").toISOString() : null;
+    return row;
+  }
+  function preview() { var r = formPromo(); $("pmPreview").textContent = "Customers get: " + describe(r) + ". Rules: " + rulesOf(r) + "."; }
+  function setKind() {
+    var k = $("pmKind").value;
+    $("pmValWrap").hidden = k === "free_items";
+    $("pmValLbl").textContent = k === "fixed" ? "How much off (BD)" : k === "item_percent" ? "How much off those items (%) — 100 = free" : "How much off (%)";
+    $("pmVal").step = k === "fixed" ? "0.1" : "1"; $("pmVal").max = k === "fixed" ? "" : "100";
+    if (k === "item_percent" && +$("pmVal").value === 10) $("pmVal").value = 50;
+    $("pmItemsWrap").hidden = k !== "item_percent"; $("pmGiftWrap").hidden = k !== "free_items";
+    if (k === "free_items" && !$("pmGifts").children.length) giftRow();
+    preview();
+  }
+  $("pmKind").addEventListener("change", setKind);
+  $("p_promos").addEventListener("input", preview); $("p_promos").addEventListener("change", function (e) { if (e.target.id !== "pmKind") preview(); });
+  $("pmAddGift").addEventListener("click", function () { giftRow(); preview(); });
+  $("pmRand").addEventListener("click", function () { var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", c = "DC"; for (var i = 0; i < 6; i++) c += a[Math.floor(Math.random() * a.length)]; $("pmCode").value = c; });
   function loadPromos() {
+    $("pmItems").innerHTML = items.map(function (p) { return '<label class="check"><input type="checkbox" value="' + p.id + '"><span>' + esc(p.name) + " (" + bd(p.price_fils) + ")</span></label>"; }).join("");
+    setKind();
     sb.from("po_promos").select("*").order("created_at", { ascending: false }).then(function (r) {
       promos = r.data || [];
-      var used = {}; rows.forEach(function (o) { if (o.promo_code && o.paid) used[o.promo_code] = (used[o.promo_code] || 0) + 1; });
-      var saved = {}; rows.forEach(function (o) { if (o.promo_code && o.paid) saved[o.promo_code] = (saved[o.promo_code] || 0) + (o.discount_fils || 0); });
-      $("promoTable").innerHTML = "<tr><th>Code</th><th>Discount</th><th>Rules</th><th>Used</th><th>On</th><th></th></tr>" + promos.map(function (p) {
-        var rules = [p.min_fils ? "over " + bd(p.min_fils) : "", p.max_uses ? "max " + p.max_uses + " orders" : "", p.expires_at ? "ends " + new Date(p.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""].filter(Boolean).join(", ") || "none";
-        return "<tr><td><b>" + esc(p.code) + "</b></td><td>" + (p.kind === "percent" ? p.value + "%" : bd(p.value)) + "</td><td>" + rules + "</td><td>" + (used[p.code] || 0) + (saved[p.code] ? " (−" + bd(saved[p.code]) + ")" : "") +
+      var used = {}, saved = {};
+      rows.forEach(function (o) { if (o.promo_code && o.paid) { used[o.promo_code] = (used[o.promo_code] || 0) + 1; saved[o.promo_code] = (saved[o.promo_code] || 0) + (o.discount_fils || 0); } });
+      $("promoTable").innerHTML = "<tr><th>Code</th><th>Gives</th><th>Rules</th><th>Used</th><th>On</th><th></th></tr>" + promos.map(function (p) {
+        return "<tr><td><b>" + esc(p.code) + "</b></td><td>" + esc(describe(p)) + "</td><td>" + esc(rulesOf(p)) + "</td><td>" + (used[p.code] || 0) + (saved[p.code] ? " (−" + bd(saved[p.code]) + ")" : "") +
           '</td><td><input type="checkbox" data-pmon="' + esc(p.code) + '"' + (p.active ? " checked" : "") + '></td><td><button class="btn btn--ghost btn--sm" data-pmdel="' + esc(p.code) + '" style="color:var(--color-pink)">Delete</button></td></tr>';
       }).join("") + (promos.length ? "" : '<tr><td colspan="6" class="muted">No promo codes yet.</td></tr>');
     });
   }
   $("pmBtn").addEventListener("click", function () {
     $("pmErr").textContent = "";
-    var code = $("pmCode").value.trim().toUpperCase().replace(/\s+/g, ""), kind = $("pmKind").value, v = +$("pmVal").value;
-    if (!/^[A-Z0-9_-]{3,20}$/.test(code)) { $("pmErr").textContent = "Use 3 to 20 letters or numbers, no spaces."; return; }
-    var value = kind === "percent" ? Math.round(v) : Math.round(v * 1000);
-    if (kind === "percent" && (value < 1 || value > 90)) { $("pmErr").textContent = "Percent must be between 1 and 90."; return; }
-    if (kind === "fixed" && value < 100) { $("pmErr").textContent = "Enter at least 0.100 BD."; return; }
-    var row = { code: code, kind: kind, value: value, min_fils: Math.round((+$("pmMin").value || 0) * 1000), max_uses: +$("pmMax").value ? Math.round(+$("pmMax").value) : null,
-      expires_at: $("pmEnd").value ? new Date($("pmEnd").value + "T23:59:59+03:00").toISOString() : null };
+    var code = $("pmCode").value.trim().toUpperCase().replace(/\s+/g, ""), row = formPromo();
+    if (!/^[A-Z0-9_-]{3,20}$/.test(code)) { $("pmErr").textContent = "Code: use 3 to 20 letters or numbers, no spaces."; return; }
+    if ((row.kind === "percent" || row.kind === "item_percent") && (row.value < 1 || row.value > 100)) { $("pmErr").textContent = "Percent must be between 1 and 100."; return; }
+    if (row.kind === "fixed" && row.value < 100) { $("pmErr").textContent = "Enter at least 0.100 BD."; return; }
+    if (row.kind === "free_items" && !(row.gifts && row.gifts.length)) { $("pmErr").textContent = "Add at least one free gift."; return; }
+    row.code = code;
     sb.from("po_promos").insert(row).then(function (r) {
       if (r.error) { $("pmErr").textContent = r.error.code === "23505" ? "That code already exists." : r.error.message; return; }
-      toast("Promo code " + code + " added"); $("pmCode").value = ""; $("pmMin").value = ""; $("pmMax").value = ""; $("pmEnd").value = ""; loadPromos();
+      toast("Promo code " + code + " added");
+      ["pmCode", "pmMin", "pmMax", "pmEnd", "pmQty"].forEach(function (id) { $(id).value = ""; }); $("pmOnce").checked = false; $("pmFor").value = ""; $("pmGifts").innerHTML = "";
+      loadPromos();
     });
   });
   $("promoTable").addEventListener("change", function (e) {

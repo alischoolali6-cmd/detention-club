@@ -612,3 +612,5 @@ body:has(.po-bar:not([hidden])) #chrome-footer, body:has(.po-bar:not([hidden])) 
 .po-card__ctl .po-add{ min-height:40px; }
 .po-card .po-qty{ min-height:40px; }
 .po-card__img{ overflow:hidden; }
+.pm-pick{ display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:6px; margin-top:6px; }
+.pm-gift{ display:grid; grid-template-columns:1fr 4.5rem auto; gap:8px; align-items:center; }

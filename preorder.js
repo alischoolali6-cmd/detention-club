@@ -71,7 +71,8 @@
     $("next1").disabled = !count;
     document.querySelectorAll("[data-sum]").forEach(function (x) {
       x.innerHTML = ls.map(function (l) { return esc(l.qty + " × " + l.name) + ' <span class="muted">' + bd(l.price_fils * l.qty) + "</span>"; }).join("<br>") +
-        (promo && promo.discount_fils ? '<br>Promo <b>' + esc(promo.code) + "</b> <span class=\"muted\">−" + bd(promo.discount_fils) + "</span>" : "") +
+        (promo && promo.gifts && promo.gifts.length ? promo.gifts.map(function (g) { return "<br>🎁 " + esc(g.qty + " × " + g.name) + ' <b>FREE</b>'; }).join("") : "") +
+        (promo && promo.discount_fils && !(promo.gifts && promo.gifts.length) ? '<br>Promo <b>' + esc(promo.code) + "</b> <span class=\"muted\">−" + bd(promo.discount_fils) + "</span>" : "") +
         (count ? "<br><b>Total: " + bd(payable()) + "</b>" : "");
     });
     $("payAmount").textContent = bd(hold ? hold.amount_fils : payable()); $("payAmount2").textContent = bd(hold ? hold.amount_fils : payable());
@@ -92,33 +93,30 @@
     var c = document.querySelector('[data-card="' + id + '"] .po-card__ctl ' + (qty[id] ? ".po-qty [data-inc]" : ".po-add")); if (c) c.focus({ preventScroll: true });
   });
 
-  /* ---------- promo code ---------- */
-  var promo = null;   // {code, kind, value, min_fils, discount_fils}
-  function discountFor(pc, sub) {
-    if (!pc || sub < (pc.min_fils || 0)) return 0;
-    var d = pc.kind === "percent" ? Math.floor(sub * pc.value / 100) : pc.value;
-    return Math.max(0, Math.min(d, sub - 100));   // always pay at least 100 fils
-  }
-  function refreshPromo() { if (promo) promo.discount_fils = discountFor(promo, total()); }
+  /* ---------- promo code (worked out by the database) ---------- */
+  var promo = null;   // {code, label, discount_fils, gifts, note}
+  function refreshPromo() {}
   function payable() { return total() - (promo ? promo.discount_fils || 0 : 0); }
+  function checkPromo(code) {
+    var d = details();
+    $("promoBtn").disabled = true;
+    return DC.sb.rpc("po_check_promo", { p_code: code, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_type: d.type || null, p_phone: d.phone || null }).then(function (r) {
+      $("promoBtn").disabled = false;
+      if (r.error || !r.data || !r.data.ok) { promo = null; showPromo(); renderTotals(); $("promoMsg").textContent = (r.data && r.data.message) || "This code does not work."; $("promoMsg").className = "err"; return; }
+      promo = { code: r.data.code, label: r.data.label, discount_fils: r.data.discount_fils || 0, gifts: r.data.gifts || [], note: r.data.note };
+      $("promoMsg").textContent = ""; showPromo(); renderTotals();
+    });
+  }
   $("promoForm").addEventListener("submit", function (e) {
     e.preventDefault(); if (hold) return;
     var code = $("promoInput").value.trim().toUpperCase(); $("promoMsg").textContent = ""; $("promoMsg").className = "stock-note";
-    if (!code) return;
-    $("promoBtn").disabled = true;
-    DC.sb.rpc("po_check_promo", { p_code: code }).then(function (r) {
-      $("promoBtn").disabled = false;
-      if (r.error || !r.data || !r.data.ok) { promo = null; renderTotals(); $("promoMsg").textContent = (r.data && r.data.message) || "This code does not work."; $("promoMsg").className = "err"; return; }
-      promo = { code: r.data.code, kind: r.data.kind, value: r.data.value, min_fils: r.data.min_fils };
-      refreshPromo(); renderTotals(); showPromo();
-    });
+    if (code) checkPromo(code);
   });
   function showPromo() {
     if (!promo) { $("promoApplied").hidden = true; $("promoForm").hidden = false; return; }
-    var what = promo.kind === "percent" ? promo.value + "% off" : bd(promo.value) + " off";
     $("promoApplied").hidden = false; $("promoForm").hidden = true;
-    $("promoText").innerHTML = "<b>" + esc(promo.code) + "</b> · " + what + (promo.min_fils ? " (orders over " + bd(promo.min_fils) + ")" : "") +
-      (promo.discount_fils ? " · you save <b>" + bd(promo.discount_fils) + "</b>" : " · add more items to use it");
+    $("promoText").innerHTML = "<b>" + esc(promo.code) + "</b> · " + esc(promo.label || "") +
+      (promo.note ? '<br><small>' + esc(promo.note) + "</small>" : promo.discount_fils ? " · you save <b>" + bd(promo.discount_fils) + "</b>" : "");
   }
   $("promoRemove").addEventListener("click", function () { if (hold) return; promo = null; $("promoInput").value = ""; showPromo(); renderTotals(); });
 
@@ -152,7 +150,7 @@
     if ($("sPhone").value.replace(/[^0-9]/g, "").length < 8) return { error: "Please enter your phone number." };
     return { type: "student", name: $("sName").value.trim(), phone: sp, subject: "", section: "", cls: $("sClass").value.trim() };
   }
-  $("next2").addEventListener("click", function () { var d = details(); $("err2").textContent = d.error || ""; if (!d.error) go(3); });
+  $("next2").addEventListener("click", function () { var d = details(); $("err2").textContent = d.error || ""; if (!d.error) { go(3); if (promo) checkPromo(promo.code); } });
   document.querySelectorAll("[data-back]").forEach(function (b) { b.addEventListener("click", function () { if (!hold) go(+b.dataset.back); }); });
 
   $("copyIban").addEventListener("click", function () {
@@ -177,7 +175,7 @@
 
   function enterPaying(o) {
     hold = o;
-    (o.items || []).forEach(function (l) { qty[l.id] = l.qty; });
+    (o.items || []).forEach(function (l) { if (!l.free) qty[l.id] = l.qty; });
     $("formArea").hidden = false; $("doneArea").hidden = true;
     go(3); $("startPay").hidden = true; $("back3").hidden = true; $("uploadBox").hidden = false; $("promoRemove").hidden = true; if (!promo) $("promoBox").hidden = true;
     renderProducts(); tick(); clearInterval(timerT); timerT = setInterval(tick, 1000);
@@ -240,8 +238,8 @@
   function showDone(o) {
     $("formArea").hidden = true; $("poIntro").hidden = true; $("poBar").hidden = true; $("doneArea").hidden = false; $("findArea").hidden = false;
     $("doneWho").textContent = o.name || "Thank you!";
-    $("doneItems").innerHTML = (o.items || []).map(function (l) { return "<li><span>" + esc(l.qty + " × " + l.name) + "</span><span><b>" + bd(l.price_fils * l.qty) + "</b></span></li>"; }).join("") +
-      (o.discount_fils ? "<li><span>Promo " + esc(o.promo || "") + "</span><span>−" + bd(o.discount_fils) + "</span></li>" : "") + "<li><span><b>Total paid</b></span><span><b>" + bd(o.amount_fils) + "</b></span></li>";
+    $("doneItems").innerHTML = (o.items || []).map(function (l) { return "<li><span>" + (l.free ? "🎁 " : "") + esc(l.qty + " × " + l.name) + "</span><span><b>" + (l.free ? "FREE" : bd(l.price_fils * l.qty)) + "</b></span></li>"; }).join("") +
+      (o.discount_fils && !(o.items || []).some(function (l) { return l.free; }) ? "<li><span>Promo " + esc(o.promo || "") + "</span><span>−" + bd(o.discount_fils) + "</span></li>" : "") + "<li><span><b>Total paid</b></span><span><b>" + bd(o.amount_fils) + "</b></span></li>";
     if (o.phone) $("findPhone").value = o.phone;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -274,7 +272,7 @@
       if (r.error || !list.length) { $("findErr").textContent = "We could not find a paid order with that phone number."; return; }
       $("findResult").innerHTML = list.map(function (o) {
         return '<div class="form-card" style="max-width:30rem;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>' + esc(o.name) + " · " + new Date(o.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + '</b><span class="status ' + (o.status === "delivered" ? "delivered" : "ready") + '">' + esc(LBL[o.status] || o.status) + '</span></div><ul class="items-list">' +
-          (o.items || []).map(function (l) { return "<li><span>" + esc(l.qty + " × " + l.name) + "</span><span>" + bd(l.price_fils * l.qty) + "</span></li>"; }).join("") + "</ul><p><b>Total " + bd(o.amount_fils) + "</b></p></div>";
+          (o.items || []).map(function (l) { return "<li><span>" + (l.free ? "🎁 " : "") + esc(l.qty + " × " + l.name) + "</span><span>" + (l.free ? "FREE" : bd(l.price_fils * l.qty)) + "</span></li>"; }).join("") + "</ul><p><b>Total " + bd(o.amount_fils) + "</b></p></div>";
       }).join("");
     });
   });
