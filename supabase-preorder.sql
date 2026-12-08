@@ -217,6 +217,122 @@ grant execute on function po_my_order(text,text) to anon, authenticated;
 grant execute on function po_lookup_phone(text) to anon, authenticated;
 grant execute on function po_expire() to authenticated;
 
+-- ============ PROMO CODES (pre-orders) ============
+create table if not exists po_promos (
+  code text primary key check (code = upper(code) and length(code) between 3 and 20),
+  kind text not null check (kind in ('percent','fixed')),
+  value int not null check (value > 0),          -- percent: 1-90 ; fixed: fils off (e.g. 500 = 0.500 BD)
+  min_fils int not null default 0,               -- order must be at least this much
+  max_uses int,                                  -- empty = no limit
+  active boolean not null default true,
+  expires_at timestamptz,
+  note text,
+  created_at timestamptz not null default now(),
+  check (kind <> 'percent' or value between 1 and 90)
+);
+alter table po_promos enable row level security;
+drop policy if exists "admin all po_promos" on po_promos;
+create policy "admin all po_promos" on po_promos for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on po_promos to authenticated, service_role;
+
+alter table po_orders add column if not exists promo_code text;
+alter table po_orders add column if not exists subtotal_fils int;
+alter table po_orders add column if not exists discount_fils int not null default 0;
+
+create or replace function po_promo_used(p_code text) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from po_orders
+  where promo_code = p_code and (paid or (status = 'pending_payment' and hold_expires_at > now()))
+$$;
+
+create or replace function po_check_promo(p_code text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare p po_promos%rowtype; c text := upper(trim(coalesce(p_code,'')));
+begin
+  select * into p from po_promos where code = c;
+  if not found or not p.active then return jsonb_build_object('ok', false, 'message', 'This code does not work.'); end if;
+  if p.expires_at is not null and p.expires_at < now() then return jsonb_build_object('ok', false, 'message', 'This code has expired.'); end if;
+  if p.max_uses is not null and po_promo_used(p.code) >= p.max_uses then return jsonb_build_object('ok', false, 'message', 'This code has been used up.'); end if;
+  return jsonb_build_object('ok', true, 'code', p.code, 'kind', p.kind, 'value', p.value, 'min_fils', p.min_fils);
+end $$;
+
+drop function if exists po_create_order(text,text,text,text,text,text,jsonb);
+create or replace function po_create_order(p_type text, p_name text, p_phone text, p_subject text, p_section text, p_class text, p_items jsonb, p_promo text default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  s po_settings%rowtype;
+  v_phone text := nullif(regexp_replace(coalesce(p_phone,''), '[^0-9+]', '', 'g'), '');
+  v_items jsonb := '[]'::jsonb; v_total int := 0; it jsonb; pr po_products%rowtype; q int;
+  v_code text; v_token text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+  v_hold timestamptz;
+  pc po_promos%rowtype; v_promo text := nullif(upper(trim(coalesce(p_promo,''))), ''); v_disc int := 0;
+begin
+  select * into s from po_settings where id = 1;
+  if not s.orders_open or s.iban = '' then raise exception 'Pre-orders are closed right now.'; end if;
+  if p_type not in ('teacher','student') then raise exception 'Choose teacher or student.'; end if;
+  if length(trim(coalesce(p_name,''))) < 3 or length(p_name) > 80 then raise exception 'Please enter your full name.'; end if;
+  if v_phone is not null and (length(regexp_replace(v_phone,'[^0-9]','','g')) < 8 or length(v_phone) > 18) then raise exception 'Please enter a valid phone number.'; end if;
+  if p_type = 'student' then
+    if v_phone is null then raise exception 'Students must enter a phone number.'; end if;
+    if length(trim(coalesce(p_class,''))) < 1 then raise exception 'Please enter your class and year.'; end if;
+  else
+    if length(trim(coalesce(p_subject,''))) < 2 then raise exception 'Please enter what you teach.'; end if;
+    if coalesce(p_section,'') not in ('senior','junior') then raise exception 'Choose Senior School or Junior School.'; end if;
+  end if;
+
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Please add at least one item.'; end if;
+  for it in select * from jsonb_array_elements(p_items) loop
+    q := coalesce((it->>'qty')::int, 0);
+    if q < 1 then continue; end if;
+    if q > s.max_qty_per_item then raise exception 'You can order up to % of each item.', s.max_qty_per_item; end if;
+    select * into pr from po_products where id = (it->>'id')::int and active;
+    if not found then raise exception 'One of the items is no longer available. Please refresh the page.'; end if;
+    v_items := v_items || jsonb_build_array(jsonb_build_object('id', pr.id, 'name', pr.name, 'price_fils', pr.price_fils, 'qty', q));
+    v_total := v_total + pr.price_fils * q;
+  end loop;
+  if jsonb_array_length(v_items) = 0 or v_total <= 0 then raise exception 'Please add at least one item.'; end if;
+
+  if v_promo is not null then
+    select * into pc from po_promos where code = v_promo for update;
+    if not found or not pc.active or (pc.expires_at is not null and pc.expires_at < now()) then raise exception 'The promo code does not work. Remove it and try again.'; end if;
+    if pc.max_uses is not null and po_promo_used(pc.code) >= pc.max_uses then raise exception 'The promo code has been used up. Remove it and try again.'; end if;
+    if v_total >= pc.min_fils then
+      v_disc := case when pc.kind = 'percent' then floor(v_total * pc.value / 100.0) else pc.value end;
+      v_disc := greatest(0, least(v_disc, v_total - 100));
+    end if;
+  end if;
+
+  if v_phone is not null and (select count(*) from po_orders where phone = v_phone and created_at > now() - interval '1 hour') >= 6 then
+    raise exception 'Too many orders from this phone number. Please try again later.';
+  end if;
+  if (select count(*) from po_orders where status = 'pending_payment' and hold_expires_at > now()) >= 100 then
+    raise exception 'Many people are ordering right now. Please try again in a few minutes.';
+  end if;
+
+  loop
+    v_code := 'PO-' || (select string_agg(substr(alphabet, 1 + floor(random()*length(alphabet))::int, 1), '') from generate_series(1,6));
+    exit when not exists (select 1 from po_orders where code = v_code);
+  end loop;
+  v_hold := now() + make_interval(mins => s.hold_minutes);
+  insert into po_orders (code, customer_type, name, phone, subject, school_section, class_year, items, subtotal_fils, discount_fils, promo_code, amount_fils, hold_expires_at, claim_token_hash)
+  values (v_code, p_type, trim(p_name), v_phone,
+          case when p_type = 'teacher' then trim(p_subject) end,
+          case when p_type = 'teacher' then p_section end,
+          case when p_type = 'student' then trim(p_class) end,
+          v_items, v_total, v_disc, case when v_disc > 0 then v_promo end, v_total - v_disc, v_hold, encode(sha256(convert_to(v_token, 'utf8')), 'hex'));
+  return jsonb_build_object('code', v_code, 'claim_token', v_token, 'subtotal_fils', v_total, 'discount_fils', v_disc,
+    'promo_code', case when v_disc > 0 then v_promo end, 'amount_fils', v_total - v_disc, 'items', v_items, 'hold_expires_at', v_hold);
+end $$;
+
+revoke all on function po_promo_used(text) from public;
+revoke all on function po_check_promo(text) from public;
+revoke all on function po_create_order(text,text,text,text,text,text,jsonb,text) from public;
+grant execute on function po_check_promo(text) to anon, authenticated;
+grant execute on function po_create_order(text,text,text,text,text,text,jsonb,text) to anon, authenticated;
+grant execute on function po_promo_used(text) to authenticated;
+
 -- screenshots go in the same private bucket as before
 do $$ begin
   insert into storage.buckets (id, name, public) values ('fc-payments', 'fc-payments', false) on conflict (id) do nothing;

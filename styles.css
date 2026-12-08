@@ -604,3 +604,11 @@ body:has(.po-bar:not([hidden])) #chrome-footer, body:has(.po-bar:not([hidden])) 
 #poIntro .fc-chips{ margin-top:var(--space-sm); }
 #poIntro > p{ margin-bottom:0; }
 #formArea .fc-step[data-step]{ padding-top:0; padding-bottom:0; }
+.po-promo{ border:2px dashed var(--color-ink); border-radius:14px; padding:var(--space-sm) var(--space-md); }
+.po-promo__form{ display:flex; gap:var(--space-sm); align-items:end; }
+.po-promo__on{ display:flex; gap:var(--space-sm); align-items:center; justify-content:space-between; flex-wrap:wrap; background:var(--color-lime); border-radius:10px; padding:8px 10px; }
+.po-card.is-on{ transform:none; box-shadow:3px 3px 0 var(--color-ink); }
+.po-card__ctl{ min-height:40px; display:grid; align-items:center; }
+.po-card__ctl .po-add{ min-height:40px; }
+.po-card .po-qty{ min-height:40px; }
+.po-card__img{ overflow:hidden; }

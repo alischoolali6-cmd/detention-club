@@ -79,6 +79,11 @@
           <div class="fc-iban"><div><small>IBAN</small><code id="ibanText"></code></div><button type="button" class="btn btn--ghost btn--sm" id="copyIban">Copy</button></div>
           <p class="stock-note" id="accName"></p>
         </div>
+        <div class="po-promo" id="promoBox">
+          <form id="promoForm" class="po-promo__form"><label class="field" style="flex:1">Promo code<input id="promoInput" autocapitalize="characters" autocomplete="off" maxlength="20" placeholder="Enter code"></label><button class="btn btn--ghost btn--sm" id="promoBtn" type="submit">Apply</button></form>
+          <div id="promoApplied" class="po-promo__on" hidden><span id="promoText"></span><button type="button" class="btn btn--ghost btn--sm" id="promoRemove">Remove</button></div>
+          <p class="stock-note" id="promoMsg" role="status"></p>
+        </div>
         <p class="err" id="err3" role="alert"></p>
         <button class="btn btn--block" id="startPay">I'm ready to pay</button>
 

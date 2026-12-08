@@ -24,9 +24,10 @@
   $("tabs").addEventListener("click", function (e) {
     var b = e.target.closest(".tab"); if (!b) return;
     document.querySelectorAll("#tabs .tab").forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
-    ["orders", "pay", "items", "views", "settings"].forEach(function (k) { $("p_" + k).hidden = k !== b.dataset.tab; });
+    ["orders", "pay", "items", "promos", "views", "settings"].forEach(function (k) { $("p_" + k).hidden = k !== b.dataset.tab; });
     if (b.dataset.tab === "views") loadViews();
     if (b.dataset.tab === "pay") loadPayments();
+    if (b.dataset.tab === "promos") loadPromos();
   });
 
   function enter() { $("loginView").hidden = true; $("app").hidden = false; load(); clearInterval(timer); timer = setInterval(function () { if (!document.hidden && !$("p_orders").hidden) load(); }, 30000); }
@@ -74,6 +75,7 @@
         '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>' + esc(o.name) + '</b><span class="status ' + (o.status === "delivered" ? "delivered" : o.status === "paid" ? "ready" : "received") + '">' + LBL[o.status] + "</span></div>" +
         "<div><small>" + whoLine(o) + (o.phone ? " · " + esc(o.phone) : " · no phone") + " · " + when(o.created_at) + " · " + esc(o.code) + "</small></div>" +
         '<ul class="items-list" style="margin:0">' + (o.items || []).map(function (l) { return "<li><span>" + esc(l.qty + " × " + l.name) + "</span><span>" + bd(l.price_fils * l.qty) + "</span></li>"; }).join("") +
+        (o.discount_fils ? "<li><span>Promo " + esc(o.promo_code || "") + "</span><span>−" + bd(o.discount_fils) + "</span></li>" : "") +
         "<li><span><b>Total</b></span><span><b>" + bd(o.amount_fils) + "</b>" + extra + "</span></li></ul>" +
         '<div class="actions">' +
           (o.status === "paid" ? '<button class="btn btn--sm" data-act="deliver" data-id="' + o.id + '">Delivered</button>' : "") +
@@ -131,6 +133,45 @@
     var b = e.target.closest("[data-save]"); if (!b) return;
     var id = b.dataset.save;
     sb.from("po_products").update({ price_fils: Math.max(0, Math.round(+$("pr" + id).value)), active: $("ac" + id).checked }).eq("id", id).then(function (r) { done(r, "Saved"); });
+  });
+
+  /* ---------- promo codes ---------- */
+  var promos = [];
+  $("pmKind").addEventListener("change", function () { $("pmValLbl").firstChild.textContent = $("pmKind").value === "percent" ? "How much off (%)" : "How much off (BD)"; $("pmVal").step = $("pmKind").value === "percent" ? "1" : "0.1"; });
+  function loadPromos() {
+    sb.from("po_promos").select("*").order("created_at", { ascending: false }).then(function (r) {
+      promos = r.data || [];
+      var used = {}; rows.forEach(function (o) { if (o.promo_code && o.paid) used[o.promo_code] = (used[o.promo_code] || 0) + 1; });
+      var saved = {}; rows.forEach(function (o) { if (o.promo_code && o.paid) saved[o.promo_code] = (saved[o.promo_code] || 0) + (o.discount_fils || 0); });
+      $("promoTable").innerHTML = "<tr><th>Code</th><th>Discount</th><th>Rules</th><th>Used</th><th>On</th><th></th></tr>" + promos.map(function (p) {
+        var rules = [p.min_fils ? "over " + bd(p.min_fils) : "", p.max_uses ? "max " + p.max_uses + " orders" : "", p.expires_at ? "ends " + new Date(p.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""].filter(Boolean).join(", ") || "none";
+        return "<tr><td><b>" + esc(p.code) + "</b></td><td>" + (p.kind === "percent" ? p.value + "%" : bd(p.value)) + "</td><td>" + rules + "</td><td>" + (used[p.code] || 0) + (saved[p.code] ? " (−" + bd(saved[p.code]) + ")" : "") +
+          '</td><td><input type="checkbox" data-pmon="' + esc(p.code) + '"' + (p.active ? " checked" : "") + '></td><td><button class="btn btn--ghost btn--sm" data-pmdel="' + esc(p.code) + '" style="color:var(--color-pink)">Delete</button></td></tr>';
+      }).join("") + (promos.length ? "" : '<tr><td colspan="6" class="muted">No promo codes yet.</td></tr>');
+    });
+  }
+  $("pmBtn").addEventListener("click", function () {
+    $("pmErr").textContent = "";
+    var code = $("pmCode").value.trim().toUpperCase().replace(/\s+/g, ""), kind = $("pmKind").value, v = +$("pmVal").value;
+    if (!/^[A-Z0-9_-]{3,20}$/.test(code)) { $("pmErr").textContent = "Use 3 to 20 letters or numbers, no spaces."; return; }
+    var value = kind === "percent" ? Math.round(v) : Math.round(v * 1000);
+    if (kind === "percent" && (value < 1 || value > 90)) { $("pmErr").textContent = "Percent must be between 1 and 90."; return; }
+    if (kind === "fixed" && value < 100) { $("pmErr").textContent = "Enter at least 0.100 BD."; return; }
+    var row = { code: code, kind: kind, value: value, min_fils: Math.round((+$("pmMin").value || 0) * 1000), max_uses: +$("pmMax").value ? Math.round(+$("pmMax").value) : null,
+      expires_at: $("pmEnd").value ? new Date($("pmEnd").value + "T23:59:59+03:00").toISOString() : null };
+    sb.from("po_promos").insert(row).then(function (r) {
+      if (r.error) { $("pmErr").textContent = r.error.code === "23505" ? "That code already exists." : r.error.message; return; }
+      toast("Promo code " + code + " added"); $("pmCode").value = ""; $("pmMin").value = ""; $("pmMax").value = ""; $("pmEnd").value = ""; loadPromos();
+    });
+  });
+  $("promoTable").addEventListener("change", function (e) {
+    var c = e.target.closest("[data-pmon]"); if (!c) return;
+    sb.from("po_promos").update({ active: c.checked }).eq("code", c.dataset.pmon).then(function (r) { if (r.error) toast(r.error.message); else toast(c.checked ? "Turned on" : "Turned off"); });
+  });
+  $("promoTable").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pmdel]"); if (!b) return;
+    if (!confirm("Delete promo code " + b.dataset.pmdel + "? Orders that already used it keep their discount.")) return;
+    sb.from("po_promos").delete().eq("code", b.dataset.pmdel).then(function (r) { if (r.error) toast(r.error.message); else { toast("Deleted"); loadPromos(); } });
   });
 
   /* ---------- views ---------- */

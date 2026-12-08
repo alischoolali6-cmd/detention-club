@@ -28,6 +28,7 @@
       <button class="tab" data-tab="orders" aria-pressed="true">Orders</button>
       <button class="tab" data-tab="pay" aria-pressed="false">Payments</button>
       <button class="tab" data-tab="items" aria-pressed="false">Items &amp; prices</button>
+      <button class="tab" data-tab="promos" aria-pressed="false">Promo codes</button>
       <button class="tab" data-tab="views" aria-pressed="false">Views</button>
       <button class="tab" data-tab="settings" aria-pressed="false">Settings</button>
     </div>
@@ -49,6 +50,21 @@
     <div id="p_items" hidden>
       <p class="muted">Change a price or hide an item. Customers see changes straight away.</p>
       <div style="overflow:auto"><table class="t" id="itemTable"></table></div>
+    </div>
+
+    <div id="p_promos" hidden>
+      <div class="form-card form-grid" style="max-width:38rem">
+        <h3>New promo code</h3>
+        <label class="field">Code<input id="pmCode" autocapitalize="characters" maxlength="20" placeholder="e.g. QUEST10"></label>
+        <label class="field">Type<select id="pmKind"><option value="percent">% off</option><option value="fixed">BD off</option></select></label>
+        <label class="field" id="pmValLbl">How much off (%)<input id="pmVal" type="number" min="1" step="1" value="10"></label>
+        <label class="field">Only for orders over (BD, optional)<input id="pmMin" type="number" min="0" step="0.5" placeholder="0"></label>
+        <label class="field">How many orders can use it (optional)<input id="pmMax" type="number" min="1" step="1" placeholder="No limit"></label>
+        <label class="field">Ends on (optional)<input id="pmEnd" type="date"></label>
+        <p class="err" id="pmErr" role="alert"></p>
+        <button class="btn" id="pmBtn">Add promo code</button>
+      </div>
+      <div style="overflow:auto;margin-top:var(--space-lg)"><table class="t" id="promoTable"></table></div>
     </div>
 
     <div id="p_views" hidden><div class="stats" id="viewStats"></div><div style="overflow:auto"><table class="t" id="viewTable"></table></div></div>
