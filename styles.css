@@ -621,3 +621,4 @@ body:has(.po-bar:not([hidden])) #chrome-footer, body:has(.po-bar:not([hidden])) 
 .po-steps h3{ font-size:1.05rem; margin:0 0 6px; }
 .po-steps ol{ margin:0; padding-left:1.25rem; display:grid; gap:4px; }
 .po-steps--shot{ background:#fff4c2; }
+.po-promo__hint{ margin:0 0 6px; font-size:.95rem; }
