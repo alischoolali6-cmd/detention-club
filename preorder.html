@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pre-order — Detention Club</title>
-<meta name="description" content="Pre-order Detention Club squishies and fun toys. For Quest School teachers and students. Pay by Benefit, delivered at school in 1-2 days.">
+<meta name="description" content="Pre-order Detention Club squishies and fun toys. For Quest School teachers. Pay by Benefit, delivered at school in 1-2 days.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -14,11 +14,11 @@
   <h1>Pre-order</h1>
   <div id="poIntro">
     <p class="muted" style="max-width:56ch">Order now, we deliver to you at Quest School in 1-2 days.</p>
-    <div class="fc-chips"><span class="fc-chip">Quest School community only</span><span class="fc-chip">Benefit only</span><span class="fc-chip">Delivered in 1-2 days</span></div>
+    <div class="fc-chips"><span class="fc-chip">Quest School teachers only</span><span class="fc-chip">Benefit only</span><span class="fc-chip">Delivered in 1-2 days</span></div>
     <details class="fc-good po-good" aria-label="Good to know">
       <summary><b>Good to know</b> (delivery and payment)</summary>
       <ul class="fc-rules">
-        <li>Pre-orders are only for <b>Quest School</b> teachers and students.</li>
+        <li>Pre-orders are only for <b>Quest School teachers</b>.</li>
         <li>Payment is by <b>Benefit only</b>. Upload the screenshot of your payment and it is checked straight away.</li>
         <li>We deliver your order to you at school within <b>1-2 days</b>.</li>
         <li>Your payment screenshot is only used to check your payment.</li>
@@ -41,13 +41,11 @@
 
     <!-- 2. WHO -->
     <section class="fc-step" data-step="2" hidden aria-label="Your details">
-      <h2>Who are you?</h2>
-      <div class="fc-pay" role="radiogroup" aria-label="Teacher or student">
-        <label class="fc-pay__opt"><input type="radio" name="who" value="teacher"><span><b>Teacher</b><small>Quest School staff</small></span></label>
-        <label class="fc-pay__opt"><input type="radio" name="who" value="student"><span><b>Student</b><small>Quest School student</small></span></label>
-      </div>
+      <h2>Your details</h2>
+      <p class="muted">Pre-orders are only for Quest School teachers.</p>
+      <input type="radio" name="who" value="teacher" checked hidden>
 
-      <div class="form-card form-grid" id="teacherForm" hidden style="margin-top:var(--space-md)">
+      <div class="form-card form-grid" id="teacherForm" style="margin-top:var(--space-md)">
         <label class="field">Your name<input id="tName" autocomplete="name" maxlength="80" placeholder="e.g. Ms Sarah Ahmed"></label>
         <label class="field">What do you teach?<input id="tSubject" maxlength="60" placeholder="e.g. English, Year 3"></label>
         <div class="field"><span>Where do you teach?</span>
@@ -84,12 +82,30 @@
           <div id="promoApplied" class="po-promo__on" hidden><span id="promoText"></span><button type="button" class="btn btn--ghost btn--sm" id="promoRemove">Remove</button></div>
           <p class="stock-note" id="promoMsg" role="status"></p>
         </div>
+        <div class="po-steps" id="paySteps">
+          <h3>How to pay (read this first)</h3>
+          <ol>
+            <li>Press <b>"I'm ready to pay"</b> below. Your order is saved and you have <b>30 minutes</b> to pay.</li>
+            <li>Press <b>Copy</b> next to the IBAN above.</li>
+            <li>Open <b>BenefitPay</b>, choose <b>transfer to IBAN</b>, paste our IBAN and send at least <b class="js-pay"></b>.</li>
+            <li>Take the screenshot the right way (see below), then come back to this page and upload it.</li>
+          </ol>
+        </div>
+        <div class="po-steps po-steps--shot">
+          <h3>📸 The right screenshot</h3>
+          <ol>
+            <li><b>Don't</b> screenshot the screen that appears right after you send.</li>
+            <li>Close it and open the <b>Transactions</b> tab in BenefitPay.</li>
+            <li>Tap <b>our payment</b> in the list to open it.</li>
+            <li>Take a screenshot of that page. It shows the amount, the IBAN, the date and time and the Ref number.</li>
+          </ol>
+        </div>
         <p class="err" id="err3" role="alert"></p>
         <button class="btn btn--block" id="startPay">I'm ready to pay</button>
 
         <div id="uploadBox" hidden style="display:grid;gap:var(--space-md)">
           <div class="notice" id="holdNotice"></div>
-          <div class="notice blue">Send at least <b id="payAmount2"></b> to the IBAN above, then upload the screenshot of the finished payment. It must show the amount, the IBAN, and the date and time, and be <b>less than 30 minutes old</b>.</div>
+          <div class="notice blue"><b>Now:</b> send at least <b id="payAmount2"></b> to the IBAN above in BenefitPay. Then close the "sent" screen, open the <b>Transactions</b> tab, tap our payment and screenshot that page. Upload it here. The payment must be <b>less than 30 minutes old</b>.</div>
           <label class="field">Screenshot of your Benefit payment<input id="shotFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
           <img id="shotPreview" alt="Your screenshot" hidden style="max-width:100%;max-height:280px;border:var(--border-w) solid var(--color-ink);border-radius:14px;object-fit:contain;background:var(--color-paper-2)">
           <div id="checkResult"></div>

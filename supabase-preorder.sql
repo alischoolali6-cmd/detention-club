@@ -442,6 +442,15 @@ grant execute on function po_check_promo(text,jsonb,text,text) to anon, authenti
 grant execute on function po_create_order(text,text,text,text,text,text,jsonb,text) to anon, authenticated;
 grant execute on function po_promo_used(text) to authenticated;
 
+-- Pre-orders: teachers only
+create or replace function po_teachers_only() returns trigger language plpgsql as $$
+begin
+  if new.customer_type is distinct from 'teacher' then raise exception 'Pre-orders are only for Quest School teachers.'; end if;
+  return new;
+end $$;
+drop trigger if exists po_teachers_only on po_orders;
+create trigger po_teachers_only before insert on po_orders for each row execute function po_teachers_only();
+
 -- screenshots go in the same private bucket as before
 do $$ begin
   insert into storage.buckets (id, name, public) values ('fc-payments', 'fc-payments', false) on conflict (id) do nothing;

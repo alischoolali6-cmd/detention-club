@@ -617,3 +617,7 @@ body:has(.po-bar:not([hidden])) #chrome-footer, body:has(.po-bar:not([hidden])) 
 .pm-parts{ display:grid; gap:8px; margin-top:6px; }
 .pm-part{ border:2px dashed currentColor; border-radius:12px; padding:10px 12px; }
 .pm-part .pm-body{ margin-top:8px; display:grid; gap:6px; }
+.po-steps{ border:var(--border-w) solid var(--color-ink); border-radius:14px; padding:12px 14px; background:var(--color-paper-2); }
+.po-steps h3{ font-size:1.05rem; margin:0 0 6px; }
+.po-steps ol{ margin:0; padding-left:1.25rem; display:grid; gap:4px; }
+.po-steps--shot{ background:#fff4c2; }

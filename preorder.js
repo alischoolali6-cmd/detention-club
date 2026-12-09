@@ -75,7 +75,7 @@
         (cashOff() ? '<br>Promo <b>' + esc(promo.code) + "</b> <span class=\"muted\">−" + bd(cashOff()) + "</span>" : "") +
         (count ? "<br><b>Total: " + bd(payable()) + "</b>" : "");
     });
-    $("payAmount").textContent = bd(hold ? hold.amount_fils : payable()); $("payAmount2").textContent = bd(hold ? hold.amount_fils : payable());
+    $("payAmount").textContent = bd(hold ? hold.amount_fils : payable()); document.querySelectorAll(".js-pay").forEach(function (x) { x.textContent = bd(hold ? hold.amount_fils : payable()); }); $("payAmount2").textContent = bd(hold ? hold.amount_fils : payable());
     if (promo) showPromo();
   }
   function renderProducts() {
@@ -180,7 +180,7 @@
     hold = o;
     (o.items || []).forEach(function (l) { if (!l.free) qty[l.id] = l.qty; });
     $("formArea").hidden = false; $("doneArea").hidden = true;
-    go(3); $("startPay").hidden = true; $("back3").hidden = true; $("uploadBox").hidden = false; $("promoRemove").hidden = true; if (!promo) $("promoBox").hidden = true;
+    go(3); $("startPay").hidden = true; $("back3").hidden = true; $("uploadBox").hidden = false; $("paySteps").hidden = true; $("promoRemove").hidden = true; if (!promo) $("promoBox").hidden = true;
     renderProducts(); tick(); clearInterval(timerT); timerT = setInterval(tick, 1000);
   }
   function tick() {
@@ -191,7 +191,7 @@
   }
   function expired() {
     clearInterval(timerT); forget();
-    hold = null; shot = null; $("uploadBox").hidden = true; $("startPay").hidden = false; $("back3").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
+    hold = null; shot = null; $("uploadBox").hidden = true; $("startPay").hidden = false; $("back3").hidden = false; $("paySteps").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
     $("err3").textContent = "The time to pay ran out. If you have not paid yet, press the button to try again."; $("shotFile").value = ""; $("shotPreview").hidden = true; $("okBtn").disabled = true;
   }
 
@@ -248,7 +248,7 @@
   }
   $("newOrder").addEventListener("click", function () {
     forget(); qty = {}; hold = null; shot = null; promo = null; $("promoInput").value = ""; showPromo();
-    $("doneArea").hidden = true; $("formArea").hidden = false; $("startPay").hidden = false; $("back3").hidden = false; $("uploadBox").hidden = true; $("promoRemove").hidden = false; $("promoBox").hidden = false;
+    $("doneArea").hidden = true; $("formArea").hidden = false; $("startPay").hidden = false; $("back3").hidden = false; $("uploadBox").hidden = true; $("paySteps").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
     $("shotFile").value = ""; $("shotPreview").hidden = true; $("checkResult").innerHTML = ""; $("err3").textContent = "";
     renderProducts(); go(1);
   });
