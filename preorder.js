@@ -126,7 +126,7 @@
   function cashOff() { return promo ? Math.max(0, (promo.discount_fils || 0) - giftFils()) : 0; }   // discount that is not free gifts
   function payable() { return total() + giftFils() - (promo ? promo.discount_fils || 0 : 0); }
   function freeFils(items) { return (items || []).reduce(function (a, l) { return a + (l.free ? l.price_fils * l.qty : 0); }, 0); }
-  function checkPromo(code) {
+  function checkPromo(code, celebrate) {
     var d = details();
     $("promoBtn").disabled = true;
     return DC.sb.rpc("po_check_promo", { p_code: code, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_type: d.type || null, p_phone: d.phone || null }).then(function (r) {
@@ -134,14 +134,77 @@
       if (r.error || !r.data || !r.data.ok) { promo = null; showPromo(); renderTotals(); $("promoMsg").textContent = (r.data && r.data.message) || "This code does not work."; $("promoMsg").className = "err"; return; }
       promo = { code: r.data.code, label: r.data.label, discount_fils: r.data.discount_fils || 0, gifts: r.data.gifts || [], note: r.data.note, letter: r.data.letter || "" };
       $("promoMsg").textContent = ""; showPromo(); renderTotals();
-      if (promo.letter && letterSeen !== promo.code) { letterSeen = promo.code; openLetter(); }
+      if (celebrate) openReward();
+      else if (promo.letter && letterSeen !== promo.code) { letterSeen = promo.code; openLetter(); }
     });
   }
   $("promoForm").addEventListener("submit", function (e) {
     e.preventDefault(); if (hold) return;
     var code = $("promoInput").value.trim().toUpperCase(); $("promoMsg").textContent = ""; $("promoMsg").className = "stock-note";
-    if (code) checkPromo(code);
+    if (code) checkPromo(code, true);
   });
+  /* ---------- what the code gives, in a fun way ---------- */
+  function promoParts() { return String((promo && promo.label) || "").split(" + ").filter(Boolean); }
+  function itemPart() { return promoParts().filter(function (x) { return /^(Free|\d+% off) /.test(x) && !/your order$/.test(x); })[0] || ""; }
+  function missingItems() {   // items the code discounts that are not in the cart yet
+    if (!promo || !/item discount/.test(promo.note || "")) return [];
+    var part = itemPart();
+    return products().filter(function (p) { return part.indexOf(p.name) !== -1 && !(qty[p.id] > 0); });
+  }
+  function pctOf(part) { var m = /^(\d+)% off/.exec(part); return m ? m[1] + "% off" : "FREE"; }
+  function missingHtml() {
+    var miss = missingItems(); if (!miss.length) return "";
+    var deal = pctOf(itemPart());
+    return '<div class="po-missing"><p>🛍️ <b>Detention Club added this deal for you:</b> ' + deal + " " + miss.map(function (p) { return "<b>" + esc(p.name) + "</b>"; }).join(" / ") +
+      ". You haven't added it yet. Add it now and you'll get <b>" + deal + "</b>!</p>" +
+      miss.map(function (p) { return '<button type="button" class="btn btn--sm po-addmiss" data-addmiss="' + p.id + '">➕ Add ' + esc(p.name) + " (" + deal + ")</button>"; }).join("") + "</div>";
+  }
+  function addMissing(id) {
+    if (hold) return;
+    qty[id] = (qty[id] || 0) + 1; renderProducts();
+    toast("Added! Your promo is updating…");
+    return checkPromo(promo.code).then(function () { if (!$("rewardBox").hidden) fillReward(); });
+  }
+  function confetti() {
+    var box = $("confetti"), colors = ["#f26b1d", "#ffd23f", "#3bb273", "#e84a8a", "#4d9de0", "#ffffff"], h = "";
+    for (var i = 0; i < 70; i++) {
+      h += '<i style="left:' + (Math.random() * 100).toFixed(1) + "%;background:" + colors[i % colors.length] + ";animation-delay:" + (Math.random() * 0.6).toFixed(2) + "s;animation-duration:" + (1.8 + Math.random() * 1.6).toFixed(2) +
+        "s;transform:rotate(" + Math.floor(Math.random() * 360) + "deg);width:" + (6 + Math.floor(Math.random() * 6)) + "px\"></i>";
+    }
+    box.innerHTML = h;
+  }
+  function fillReward() {
+    var gifts = promo.gifts || [], parts = promoParts().filter(function (x) { return !/^free gift:/.test(x); });
+    $("rewardTitle").textContent = gifts.length && !parts.length ? "You got a free gift!" : "You unlocked a surprise!";
+    $("rewardSub").innerHTML = "Code <b>" + esc(promo.code) + "</b> is on." + (promo.discount_fils && !missingItems().length ? " You save <b>" + bd(promo.discount_fils) + "</b>!" : "");
+    $("rewardList").innerHTML =
+      gifts.map(function (g) {
+        var p = products().filter(function (x) { return x.id === g.id; })[0] || {};
+        return '<div class="po-reward__item po-reward__item--gift">' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : '<span class="po-reward__ic">🎁</span>') +
+          "<div><small>FREE GIFT</small><b>" + esc(g.qty + " × " + g.name) + "</b></div></div>";
+      }).join("") +
+      parts.map(function (x) {
+        var ic = /^Free /.test(x) ? "🎁" : /BD off$/.test(x) ? "💸" : "🏷️";
+        return '<div class="po-reward__item"><span class="po-reward__ic">' + ic + "</span><div><small>YOUR DEAL</small><b>" + esc(x) + "</b></div></div>";
+      }).join("");
+    $("rewardMissing").innerHTML = missingHtml() || (promo.note && !/item discount/.test(promo.note) ? '<p class="po-missing">' + esc(promo.note) + "</p>" : "");
+  }
+  function openReward() {
+    if (!promo) return;
+    fillReward(); confetti();
+    $("rewardBox").hidden = false; document.body.classList.add("is-checking"); $("rewardClose").focus();
+  }
+  function closeReward() {
+    $("rewardBox").hidden = true; $("confetti").innerHTML = ""; document.body.classList.remove("is-checking");
+    if (promo && promo.letter && letterSeen !== promo.code) { letterSeen = promo.code; openLetter(); }
+  }
+  $("rewardClose").addEventListener("click", closeReward);
+  $("rewardBox").addEventListener("click", function (e) {
+    var a = e.target.closest("[data-addmiss]"); if (a) { addMissing(+a.dataset.addmiss); return; }
+    if (e.target === $("rewardBox")) closeReward();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("rewardBox").hidden) closeReward(); });
+
   var letterSeen = null;
   function openLetter() {
     if (!promo || !promo.letter) return;
@@ -154,6 +217,8 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("letterBox").hidden) closeLetter(); });
   $("promoText").addEventListener("click", function (e) {
     if (e.target.closest("[data-letter]")) openLetter();
+    if (e.target.closest("[data-reward]")) openReward();
+    var a = e.target.closest("[data-addmiss]"); if (a) addMissing(+a.dataset.addmiss);
     if (e.target.closest("[data-goback]") && !hold) {
       var item = promo && /item discount/.test(promo.note || "");
       go(1); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -164,7 +229,10 @@
     if (!promo) { $("promoApplied").hidden = true; $("promoForm").hidden = false; return; }
     $("promoApplied").hidden = false; $("promoForm").hidden = true;
     $("promoText").innerHTML = "<b>" + esc(promo.code) + "</b> · " + esc(promo.label || "") +
-      (promo.note ? '<br><small>' + esc(promo.note) + "</small>" + (hold ? "" : '<br><button type="button" class="btn btn--sm po-goback" data-goback>← Go back and add ' + (/item discount/.test(promo.note) ? "the item" : "more items") + "</button>") : promo.discount_fils ? " · you save <b>" + bd(promo.discount_fils) + "</b>" : "") +
+      (promo.discount_fils ? " · you save <b>" + bd(promo.discount_fils) + "</b>" : "") +
+      (promo.note && !hold ? (missingItems().length ? missingHtml() : '<br><small>' + esc(promo.note) + "</small>") +
+        '<br><button type="button" class="btn btn--ghost btn--sm po-goback" data-goback>← Go back to the items</button>' : "") +
+      '<br><button type="button" class="po-letter__link" data-reward>🎉 See what you got</button>' +
       (promo.letter ? '<br><button type="button" class="po-letter__link" data-letter>💌 Read your letter</button>' : "");
   }
   $("promoRemove").addEventListener("click", function () { if (hold) return; promo = null; $("promoInput").value = ""; showPromo(); renderTotals(); });

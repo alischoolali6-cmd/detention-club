@@ -654,3 +654,31 @@ body.is-checking{ overflow:hidden; }
 .po-letter-edit::backdrop{ background:rgba(0,0,0,.35); }
 .po-letter-edit textarea, #pmLetter{ width:100%; font:inherit; padding:10px; border:2px solid var(--color-ink,#111); border-radius:10px; resize:vertical; }
 .po-goback{ margin-top:8px; }
+/* promo reward pop-up */
+.po-reward{ position:fixed; inset:0; z-index:1002; display:grid; place-items:center; padding:18px; overflow:hidden;
+  background:rgba(30,20,10,.4); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+.po-reward[hidden]{ display:none; }
+.po-reward__card{ position:relative; z-index:1; width:min(26rem,100%); max-height:90vh; overflow:auto; text-align:center; display:grid; gap:12px;
+  background:var(--color-paper,#fffaf0); border:var(--border-w,3px) solid var(--color-ink,#111); border-radius:22px; padding:22px 20px;
+  box-shadow:6px 6px 0 var(--color-ink,#111); animation:po-pop .55s cubic-bezier(.2,1.4,.4,1); }
+.po-reward__card h2{ margin:0; font-size:1.45rem; }
+.po-reward__burst{ font-size:3.4rem; line-height:1; animation:po-wiggle 1.2s ease-in-out infinite; }
+.po-reward__sub{ margin:0; }
+.po-reward__list{ display:grid; gap:8px; text-align:left; }
+.po-reward__item{ display:flex; gap:12px; align-items:center; padding:10px 12px; border:2px solid var(--color-ink,#111); border-radius:14px; background:#fff;
+  animation:po-slide .45s both; }
+.po-reward__item:nth-child(2){ animation-delay:.12s } .po-reward__item:nth-child(3){ animation-delay:.24s } .po-reward__item:nth-child(4){ animation-delay:.36s }
+.po-reward__item--gift{ background:#fff4c2; }
+.po-reward__item img{ width:54px; height:54px; object-fit:cover; border-radius:10px; border:2px solid var(--color-ink,#111); }
+.po-reward__item small{ display:block; font-size:.72rem; letter-spacing:.06em; opacity:.7; }
+.po-reward__ic{ font-size:1.9rem; width:54px; text-align:center; }
+.po-missing{ text-align:left; background:#e7f6ff; border:2px dashed var(--color-ink,#111); border-radius:14px; padding:10px 12px; margin:8px 0 0; display:grid; gap:8px; }
+.po-missing p{ margin:0; }
+.po-addmiss{ justify-self:start; }
+.po-confetti{ position:absolute; inset:0; pointer-events:none; }
+.po-confetti i{ position:absolute; top:-20px; height:14px; border-radius:2px; animation:po-fall linear forwards; }
+@keyframes po-fall{ to{ top:110%; transform:rotate(720deg) translateX(40px); } }
+@keyframes po-pop{ from{ opacity:0; transform:scale(.6); } }
+@keyframes po-wiggle{ 0%,100%{ transform:rotate(0) scale(1); } 25%{ transform:rotate(-12deg) scale(1.1); } 75%{ transform:rotate(12deg) scale(1.1); } }
+@keyframes po-slide{ from{ opacity:0; transform:translateY(12px); } }
+@media (prefers-reduced-motion: reduce){ .po-reward__card,.po-reward__burst,.po-reward__item{ animation:none; } .po-confetti{ display:none; } }

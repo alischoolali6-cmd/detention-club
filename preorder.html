@@ -150,6 +150,17 @@
 </div>
 <div id="chrome-footer"></div>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="po-reward" id="rewardBox" hidden role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
+  <div class="po-confetti" id="confetti" aria-hidden="true"></div>
+  <div class="po-reward__card">
+    <div class="po-reward__burst" aria-hidden="true">🎉</div>
+    <h2 id="rewardTitle">You unlocked a surprise!</h2>
+    <p class="po-reward__sub" id="rewardSub"></p>
+    <div class="po-reward__list" id="rewardList"></div>
+    <div id="rewardMissing"></div>
+    <button type="button" class="btn btn--block" id="rewardClose">Yay! Continue</button>
+  </div>
+</div>
 <div class="po-letter" id="letterBox" hidden role="dialog" aria-modal="true" aria-labelledby="letterTitle">
   <div class="po-letter__card">
     <div class="po-letter__env" aria-hidden="true">💌</div>
