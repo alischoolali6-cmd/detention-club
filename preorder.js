@@ -132,7 +132,7 @@
     return DC.sb.rpc("po_check_promo", { p_code: code, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_type: d.type || null, p_phone: d.phone || null }).then(function (r) {
       $("promoBtn").disabled = false;
       if (r.error || !r.data || !r.data.ok) { promo = null; showPromo(); renderTotals(); $("promoMsg").textContent = (r.data && r.data.message) || "This code does not work."; $("promoMsg").className = "err"; return; }
-      promo = { code: r.data.code, label: r.data.label, discount_fils: r.data.discount_fils || 0, gifts: r.data.gifts || [], note: r.data.note, letter: r.data.letter || "" };
+      promo = { code: r.data.code, label: r.data.label, discount_fils: r.data.discount_fils || 0, gifts: r.data.gifts || [], note: r.data.note, letter: r.data.letter || "", deals: r.data.deals || [] };
       $("promoMsg").textContent = ""; showPromo(); renderTotals();
       if (celebrate) openReward();
       else if (promo.letter && letterSeen !== promo.code) { letterSeen = promo.code; openLetter(); }
@@ -145,21 +145,26 @@
   });
   /* ---------- what the code gives, in a fun way ---------- */
   function promoParts() { return String((promo && promo.label) || "").split(" + ").filter(Boolean); }
-  function itemPart() { return promoParts().filter(function (x) { return /^(Free|\d+% off) /.test(x) && !/your order$/.test(x); })[0] || ""; }
-  function missingItems() {   // items the code discounts that are not in the cart yet
-    if (!promo || !/item discount/.test(promo.note || "")) return [];
-    var part = itemPart();
-    return products().filter(function (p) { return part.indexOf(p.name) !== -1 && !(qty[p.id] > 0); });
+  function dealText(d) { return d.pct === 100 ? "FREE" : d.pct + "% off"; }
+  function missingItems() {   // [{p, deal}] items a deal discounts that are not in the cart yet
+    if (!promo) return [];
+    var out = [];
+    (promo.deals || []).forEach(function (d) {
+      if (d.units > 0 || !d.ids || !d.ids.length) return;
+      products().forEach(function (p) { if (d.ids.indexOf(p.id) !== -1 && !(qty[p.id] > 0)) out.push({ p: p, deal: dealText(d) }); });
+    });
+    return out;
   }
-  function pctOf(part) { var m = /^(\d+)% off/.exec(part); return m ? m[1] + "% off" : "FREE"; }
   function missingHtml() {
     var miss = missingItems(); if (!miss.length) return "";
-    var deal = pctOf(itemPart());
+    var got = (promo.deals || []).filter(function (d) { return d.units > 0; }).map(function (d) { return "<b>" + dealText(d) + " " + esc(d.ids && d.ids.length ? d.ids.map(function (id) { var p = products().filter(function (x) { return x.id === id; })[0]; return p ? p.name : ""; }).join(" / ") : "items") + "</b>"; });
     var gifts = (promo.gifts || []).map(function (g) { return "🎁 <b>FREE " + esc(g.qty + " × " + g.name) + "</b>"; });
-    return '<div class="po-missing"><p>🛍️ <b>Detention Club added this deal for you:</b> ' + deal + " " + miss.map(function (p) { return "<b>" + esc(p.name) + "</b>"; }).join(" / ") +
-      (gifts.length ? " and " + gifts.join(", ") + " (already in your order)" : "") +
-      ". You haven't added the " + miss.map(function (p) { return esc(p.name); }).join(" / ") + " yet. Add it now and you'll get <b>" + deal + "</b>!</p>" +
-      miss.map(function (p) { return '<button type="button" class="btn btn--sm po-addmiss" data-addmiss="' + p.id + '">➕ Add ' + esc(p.name) + " (" + deal + ")</button>"; }).join("") + "</div>";
+    var have = got.concat(gifts);
+    return '<div class="po-missing"><p>🛍️ <b>Detention Club added these deals for you:</b></p><ul class="po-missing__list">' +
+      miss.map(function (m) { return "<li><b>" + m.deal + "</b> " + esc(m.p.name) + ' <span class="muted">(not in your order yet)</span></li>'; }).join("") +
+      (have.length ? have.map(function (h) { return "<li>" + h + ' <span class="muted">(already in your order ✓)</span></li>'; }).join("") : "") + "</ul>" +
+      "<p>Add the missing item" + (miss.length > 1 ? "s" : "") + " now to get the discount!</p>" +
+      miss.map(function (m) { return '<button type="button" class="btn btn--sm po-addmiss" data-addmiss="' + m.p.id + '">➕ Add ' + esc(m.p.name) + " (" + m.deal + ")</button>"; }).join("") + "</div>";
   }
   function addMissing(id) {
     if (hold) return;

@@ -682,3 +682,6 @@ body.is-checking{ overflow:hidden; }
 @keyframes po-wiggle{ 0%,100%{ transform:rotate(0) scale(1); } 25%{ transform:rotate(-12deg) scale(1.1); } 75%{ transform:rotate(12deg) scale(1.1); } }
 @keyframes po-slide{ from{ opacity:0; transform:translateY(12px); } }
 @media (prefers-reduced-motion: reduce){ .po-reward__card,.po-reward__burst,.po-reward__item{ animation:none; } .po-confetti{ display:none; } }
+.pm-deal{ border:2px solid var(--color-ink,#111); border-radius:12px; padding:10px; display:grid; gap:6px; background:#fff; }
+.pm-deal__top{ display:grid; grid-template-columns:6rem 1fr auto; gap:8px; align-items:end; }
+.po-missing__list{ margin:0; padding-left:1.1rem; display:grid; gap:3px; }

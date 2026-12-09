@@ -141,11 +141,25 @@
   function pname(id) { var p = items.filter(function (x) { return x.id === +id; })[0]; return p ? p.name : "item " + id; }
   function describe(p) {
     var parts = [];
-    if (p.item_pct) parts.push((p.item_pct === 100 ? "FREE" : p.item_pct + "% off") + " " + (p.item_qty ? p.item_qty + " × " : "all ") + (p.product_ids && p.product_ids.length ? p.product_ids.map(pname).join(" / ") : "any item (cheapest first)"));
+    dealsOf(p).forEach(function (d) {
+      parts.push((d.pct === 100 ? "FREE" : d.pct + "% off") + " " + (d.qty ? d.qty + " × " : "all ") + (d.ids && d.ids.length ? d.ids.map(pname).join(" / ") : "any item (cheapest first)"));
+    });
     if (p.pct_off) parts.push(p.pct_off + "% off the order");
     if (p.fils_off) parts.push(bd(p.fils_off) + " off");
     if (p.gifts && p.gifts.length) parts.push("free gift: " + p.gifts.map(function (g) { return g.qty + " × " + pname(g.id); }).join(", "));
     return parts.join(" + ") || "nothing yet";
+  }
+  function dealsOf(p) { return p.item_deals || (p.item_pct ? [{ ids: p.product_ids || [], pct: p.item_pct, qty: p.item_qty }] : []); }
+  function dealRow() {
+    if (!items.length) { toast("Items are still loading. Try again."); return; }
+    var d = document.createElement("div"); d.className = "pm-deal";
+    d.innerHTML = '<div class="pm-deal__top"><label class="field">% off<input type="number" class="pm-deal__pct" min="1" max="100" step="1" value="50"></label>' +
+      '<label class="field">How many pieces? (empty = all)<input type="number" class="pm-deal__qty" min="1" step="1" placeholder="e.g. 1"></label>' +
+      '<button type="button" class="btn btn--ghost btn--sm pm-deal__rm" aria-label="Remove this deal">✕</button></div>' +
+      '<span class="muted">Which items? (tick none = any item, cheapest first)</span><div class="pm-pick">' +
+      items.map(function (p) { return '<label class="check"><input type="checkbox" value="' + p.id + '"><span>' + esc(p.name) + " (" + bd(p.price_fils) + ")</span></label>"; }).join("") + "</div>";
+    d.querySelector(".pm-deal__rm").addEventListener("click", function () { d.remove(); preview(); });
+    $("pmDeals").appendChild(d);
   }
   function rulesOf(p) {
     return [p.for_type ? p.for_type + "s only" : "", p.once_per_phone ? "once per phone" : "", p.min_fils ? "over " + bd(p.min_fils) : "", p.max_uses ? "max " + p.max_uses + " orders" : "",
@@ -164,10 +178,12 @@
     if ($("pmUsePct").checked) row.pct_off = Math.round(+$("pmPct").value);
     if ($("pmUseFix").checked) row.fils_off = Math.round(+$("pmFix").value * 1000);
     if ($("pmUseItem").checked) {
-      row.item_pct = Math.round(+$("pmItemPct").value);
-      row.product_ids = [].slice.call(document.querySelectorAll("#pmItems input:checked")).map(function (c) { return +c.value; });
-      if (!row.product_ids.length) row.product_ids = null;
-      row.item_qty = +$("pmQty").value ? Math.round(+$("pmQty").value) : null;
+      var deals = [].slice.call(document.querySelectorAll("#pmDeals .pm-deal")).map(function (d) {
+        var q = +d.querySelector(".pm-deal__qty").value;
+        return { ids: [].slice.call(d.querySelectorAll(".pm-pick input:checked")).map(function (c) { return +c.value; }),
+                 pct: Math.round(+d.querySelector(".pm-deal__pct").value), qty: q ? Math.round(q) : null };
+      });
+      if (deals.length) row.item_deals = deals;
     }
     if ($("pmUseGift").checked) {
       row.gifts = [].slice.call(document.querySelectorAll("#pmGifts .pm-gift")).map(function (g) { return { id: +g.querySelector("select").value, qty: Math.max(1, Math.round(+g.querySelector("input").value || 1)) }; });
@@ -184,14 +200,15 @@
   function setKind() {
     document.querySelectorAll(".pm-part").forEach(function (part) { part.querySelector(".pm-body").hidden = !part.querySelector("input[type=checkbox]").checked; });
     if ($("pmUseGift").checked && !$("pmGifts").children.length) giftRow();
+    if ($("pmUseItem").checked && !$("pmDeals").children.length) dealRow();
     preview();
   }
   ["pmUsePct", "pmUseFix", "pmUseItem", "pmUseGift"].forEach(function (id) { $(id).addEventListener("change", setKind); });
   $("p_promos").addEventListener("input", preview); $("p_promos").addEventListener("change", preview);
   $("pmAddGift").addEventListener("click", function () { giftRow(); preview(); });
+  $("pmAddDeal").addEventListener("click", function () { dealRow(); preview(); });
   $("pmRand").addEventListener("click", function () { var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", c = "DC"; for (var i = 0; i < 6; i++) c += a[Math.floor(Math.random() * a.length)]; $("pmCode").value = c; });
   function loadPromos() {
-    $("pmItems").innerHTML = items.map(function (p) { return '<label class="check"><input type="checkbox" value="' + p.id + '"><span>' + esc(p.name) + " (" + bd(p.price_fils) + ")</span></label>"; }).join("");
     setKind();
     sb.from("po_promos").select("*").order("created_at", { ascending: false }).then(function (r) {
       promos = r.data || [];
@@ -207,14 +224,15 @@
     $("pmErr").textContent = "";
     var code = $("pmCode").value.trim().toUpperCase().replace(/\s+/g, ""), row = formPromo();
     if (!/^[A-Z0-9_-]{3,20}$/.test(code)) { $("pmErr").textContent = "Code: use 3 to 20 letters or numbers, no spaces."; return; }
-    if (row.pct_off == null && row.fils_off == null && row.item_pct == null && !row.gifts) { $("pmErr").textContent = "Tick at least one thing the code gives."; return; }
-    if ([row.pct_off, row.item_pct].some(function (v) { return v != null && !(v >= 1 && v <= 100); })) { $("pmErr").textContent = "Percent must be between 1 and 100."; return; }
+    if (row.pct_off == null && row.fils_off == null && !row.item_deals && !row.gifts) { $("pmErr").textContent = "Tick at least one thing the code gives."; return; }
+    if ((row.item_deals || []).some(function (d) { return !(d.pct >= 1 && d.pct <= 100); })) { $("pmErr").textContent = "Each item deal needs a % between 1 and 100."; return; }
+    if ([row.pct_off].some(function (v) { return v != null && !(v >= 1 && v <= 100); })) { $("pmErr").textContent = "Percent must be between 1 and 100."; return; }
     if (row.fils_off != null && !(row.fils_off >= 100)) { $("pmErr").textContent = "BD off must be at least 0.100."; return; }
     row.code = code;
     sb.from("po_promos").insert(row).then(function (r) {
       if (r.error) { $("pmErr").textContent = r.error.code === "23505" ? "That code already exists." : r.error.message; return; }
       toast("Promo code " + code + " added");
-      ["pmCode", "pmMin", "pmMax", "pmEnd", "pmQty", "pmLetter"].forEach(function (id) { $(id).value = ""; }); $("pmOnce").checked = false; $("pmFor").value = ""; $("pmGifts").innerHTML = "";
+      ["pmCode", "pmMin", "pmMax", "pmEnd", "pmLetter"].forEach(function (id) { $(id).value = ""; }); $("pmOnce").checked = false; $("pmFor").value = ""; $("pmGifts").innerHTML = ""; $("pmDeals").innerHTML = "";
       ["pmUsePct", "pmUseFix", "pmUseItem", "pmUseGift"].forEach(function (id) { $(id).checked = false; });
       loadPromos();
     });

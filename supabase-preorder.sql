@@ -237,6 +237,7 @@ alter table po_promos add column if not exists once_per_phone boolean not null d
 alter table po_promos add column if not exists pct_off int;            -- % off the whole order
 alter table po_promos add column if not exists fils_off int;           -- BD off the whole order (in fils)
 alter table po_promos add column if not exists item_pct int;           -- % off chosen items (100 = free)
+alter table po_promos add column if not exists item_deals jsonb;       -- several item deals: [{"ids":[5],"pct":50,"qty":1}, ...]
 alter table po_promos drop constraint if exists po_promos_kind_check;
 alter table po_promos drop constraint if exists po_promos_value_check;
 alter table po_promos drop constraint if exists po_promos_check;
@@ -257,7 +258,8 @@ alter table po_promos add constraint po_promos_rules check (
   and (item_pct is null or item_pct between 1 and 100)
   and (gifts is null or jsonb_typeof(gifts) = 'array')
   and (item_qty is null or item_qty >= 1)
-  and (pct_off is not null or fils_off is not null or item_pct is not null or (gifts is not null and jsonb_array_length(gifts) > 0))
+  and (item_deals is null or jsonb_typeof(item_deals) = 'array')
+  and (pct_off is not null or fils_off is not null or item_pct is not null or (item_deals is not null and jsonb_array_length(item_deals) > 0) or (gifts is not null and jsonb_array_length(gifts) > 0))
 );
 alter table po_promos enable row level security;
 drop policy if exists "admin all po_promos" on po_promos;
@@ -286,6 +288,7 @@ declare
   pc po_promos%rowtype; c text := upper(trim(coalesce(p_code,'')));
   sub int; idisc int := 0; units int := 0; disc int := 0; gifts jsonb := '[]'::jsonb; giftval int := 0; g jsonb; pr po_products%rowtype;
   d8 text := right(regexp_replace(coalesce(p_phone,''), '[^0-9]', '', 'g'), 8); parts text[] := '{}'; v_note text;
+  deals jsonb; dl jsonb; dids int[]; dpct int; dqty int; used jsonb := '{}'::jsonb; u record; taken int; ddisc int; dout jsonb := '[]'::jsonb; dlabel text;
 begin
   select * into pc from po_promos where code = c;
   if not found or not pc.active then return jsonb_build_object('ok', false, 'message', 'This code does not work.'); end if;
@@ -305,13 +308,17 @@ begin
 
   select coalesce(sum((l->>'price_fils')::int * (l->>'qty')::int), 0) into sub from jsonb_array_elements(coalesce(p_lines,'[]'::jsonb)) l;
 
+  -- item deals: each one = some items, a % off, and how many pieces (older codes used item_pct/product_ids/item_qty)
+  deals := coalesce(pc.item_deals, case when pc.item_pct is not null then
+    jsonb_build_array(jsonb_build_object('ids', coalesce(to_jsonb(pc.product_ids), '[]'::jsonb), 'pct', pc.item_pct, 'qty', pc.item_qty)) end, '[]'::jsonb);
   -- the label (what the code gives)
-  if pc.item_pct is not null then
-    parts := parts || ((case when pc.item_pct = 100 then 'Free' else pc.item_pct || '% off' end) || ' '
-        || coalesce(pc.item_qty::text || ' ', '')
-        || case when coalesce(array_length(pc.product_ids,1),0) = 0 then 'item' || case when coalesce(pc.item_qty,2) > 1 then 's' else '' end
-                else (select string_agg(name, ' / ' order by name) from po_products where id = any(pc.product_ids)) end);
-  end if;
+  for dl in select * from jsonb_array_elements(deals) loop
+    dids := array(select jsonb_array_elements_text(coalesce(dl->'ids','[]'::jsonb))::int); dpct := (dl->>'pct')::int; dqty := nullif(dl->>'qty','')::int;
+    dlabel := (case when dpct = 100 then 'Free' else dpct || '% off' end) || ' ' || coalesce(dqty::text || ' ', '')
+        || case when coalesce(array_length(dids,1),0) = 0 then 'item' || case when coalesce(dqty,2) > 1 then 's' else '' end
+                else (select string_agg(name, ' / ' order by name) from po_products where id = any(dids)) end;
+    parts := parts || dlabel;
+  end loop;
   if pc.pct_off is not null then parts := parts || (pc.pct_off || '% off your order'); end if;
   if pc.fils_off is not null then parts := parts || (to_char(pc.fils_off / 1000.0, 'FM990.000') || ' BD off'); end if;
   if pc.gifts is not null then
@@ -328,21 +335,29 @@ begin
   end if;
 
   if sub < pc.min_fils then
-    return jsonb_build_object('ok', true, 'code', pc.code, 'label', array_to_string(parts, ' + '), 'discount_fils', 0, 'gifts', '[]'::jsonb, 'letter', pc.letter,
+    return jsonb_build_object('ok', true, 'code', pc.code, 'label', array_to_string(parts, ' + '), 'discount_fils', 0, 'gifts', '[]'::jsonb, 'letter', pc.letter, 'deals', '[]'::jsonb,
       'note', 'Spend at least ' || to_char(pc.min_fils / 1000.0, 'FM990.000') || ' BD to use this code.');
   end if;
 
-  -- 1) % off chosen items (cheapest matching pieces first)
-  if pc.item_pct is not null then
-    select coalesce(sum(price), 0), count(*) into idisc, units from (
-      select (l->>'price_fils')::int as price
-      from jsonb_array_elements(coalesce(p_lines,'[]'::jsonb)) l, generate_series(1, (l->>'qty')::int)
-      where coalesce(array_length(pc.product_ids,1),0) = 0 or (l->>'id')::int = any(pc.product_ids)
-      order by 1 asc
-      limit coalesce(pc.item_qty, 100000)) u;
-    idisc := floor(idisc * pc.item_pct / 100.0);
-    if units = 0 then v_note := 'Add the item to your order to get the item discount.'; end if;
-  end if;
+  -- 1) each item deal: cheapest matching pieces first; a piece is only discounted once
+  for dl in select * from jsonb_array_elements(deals) loop
+    dids := array(select jsonb_array_elements_text(coalesce(dl->'ids','[]'::jsonb))::int); dpct := (dl->>'pct')::int; dqty := nullif(dl->>'qty','')::int;
+    taken := 0; ddisc := 0;
+    for u in select (l->>'id')::int as id, (l->>'price_fils')::int as price, n
+             from jsonb_array_elements(coalesce(p_lines,'[]'::jsonb)) l, generate_series(1, (l->>'qty')::int) n
+             where coalesce(array_length(dids,1),0) = 0 or (l->>'id')::int = any(dids)
+             order by 2 asc, 3 asc loop
+      exit when dqty is not null and taken >= dqty;
+      if u.n > coalesce((used->>u.id::text)::int, 0) then
+        used := jsonb_set(used, array[u.id::text], to_jsonb(coalesce((used->>u.id::text)::int, 0) + 1));
+        ddisc := ddisc + u.price; taken := taken + 1;
+      end if;
+    end loop;
+    ddisc := floor(ddisc * dpct / 100.0);
+    idisc := idisc + ddisc;
+    dout := dout || jsonb_build_array(jsonb_build_object('ids', to_jsonb(dids), 'pct', dpct, 'qty', dqty, 'units', taken, 'discount_fils', ddisc));
+    if taken = 0 then v_note := 'Add the item to your order to get the item discount.'; end if;
+  end loop;
   -- 2) % off the rest of the order, 3) BD off, 4) free gifts
   disc := idisc;
   if pc.pct_off is not null then disc := disc + floor((sub - idisc) * pc.pct_off / 100.0); end if;
@@ -351,7 +366,7 @@ begin
   -- the discount can never be more than the order (100% off = free order)
   disc := greatest(0, least(disc, sub + giftval));
   return jsonb_build_object('ok', true, 'code', pc.code, 'label', array_to_string(parts, ' + '), 'discount_fils', disc, 'gifts', gifts,
-    'gift_fils', giftval, 'min_fils', pc.min_fils, 'note', v_note, 'letter', pc.letter);
+    'gift_fils', giftval, 'min_fils', pc.min_fils, 'note', v_note, 'letter', pc.letter, 'deals', dout);
 end $$;
 
 drop function if exists po_check_promo(text);
