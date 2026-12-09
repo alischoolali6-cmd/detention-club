@@ -622,3 +622,14 @@ body:has(.po-bar:not([hidden])) #chrome-footer, body:has(.po-bar:not([hidden])) 
 .po-steps ol{ margin:0; padding-left:1.25rem; display:grid; gap:4px; }
 .po-steps--shot{ background:#fff4c2; }
 .po-promo__hint{ margin:0 0 6px; font-size:.95rem; }
+.po-checking{ position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:20px;
+  background:rgba(255,250,240,.45); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+.po-checking[hidden]{ display:none; }
+.po-checking__box{ background:var(--color-paper,#fff); border:var(--border-w,3px) solid var(--color-ink,#111); border-radius:20px;
+  padding:26px 28px; text-align:center; max-width:22rem; box-shadow:6px 6px 0 var(--color-ink,#111); }
+.po-checking__box p{ margin:6px 0 0; }
+.po-checking__ring{ width:64px; height:64px; margin:0 auto 12px; border-radius:50%;
+  border:7px solid rgba(0,0,0,.12); border-top-color:var(--color-orange,#f26b1d); animation:po-spin .8s linear infinite; }
+@keyframes po-spin{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce){ .po-checking__ring{ animation-duration:2.4s; } }
+body.is-checking{ overflow:hidden; }

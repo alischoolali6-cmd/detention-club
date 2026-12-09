@@ -244,7 +244,10 @@
     busy = true; $("okBtn").disabled = true; $("okBtn").innerHTML = '<span class="spin" aria-hidden="true"></span> AI is checking your payment…';
     $("checkResult").innerHTML = '<p class="muted">Our AI is checking your screenshot. This takes a few seconds, please wait.</p>';
     var back = function () { busy = false; $("okBtn").textContent = "OK, check my payment"; $("okBtn").disabled = !shot; };
+    $("checking").hidden = false; document.body.classList.add("is-checking");
+    var done = function () { $("checking").hidden = true; document.body.classList.remove("is-checking"); };
     DC.sb.functions.invoke("verify-payments", { body: { kind: "preorder", code: hold.code, token: hold.token, image_base64: shot.base64, media_type: shot.media_type } }).then(function (r) {
+      done();
       var d = r.data;
       if (r.error || !d) { $("checkResult").innerHTML = '<p class="err">We could not reach the payment checker. Check your internet and try again.</p>'; back(); return; }
       if (d.ok) { finish(); return; }
@@ -256,7 +259,7 @@
       }
       if (d.error === "not_pending") { $("checkResult").innerHTML = '<p class="err">' + esc(d.message) + "</p>"; busy = false; $("okBtn").textContent = "OK, check my payment"; expired(); return; }
       $("checkResult").innerHTML = '<p class="err">' + esc(d.message || "Something went wrong. Please try again.") + "</p>"; back();
-    }, function () { $("checkResult").innerHTML = '<p class="err">We could not reach the payment checker. Check your internet and try again.</p>'; back(); });
+    }, function () { done(); $("checkResult").innerHTML = '<p class="err">We could not reach the payment checker. Check your internet and try again.</p>'; back(); });
   });
 
   function finish() {
