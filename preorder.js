@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var KEY = "dc_po_order";
+  var KEY = "dc_po_order", CART = "dc_po_cart";
   var cfg = null, qty = {}, hold = null, shot = null, timerT = null, busy = false;
 
   DC.mountChrome();
@@ -18,6 +18,16 @@
   function lines() { return products().filter(function (p) { return qty[p.id] > 0; }).map(function (p) { return { id: p.id, name: p.name, price_fils: p.price_fils, qty: qty[p.id] }; }); }
   function total() { return lines().reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0); }
   function ibanPretty(s) { return String(s || "").replace(/\s+/g, "").replace(/(.{4})/g, "$1 ").trim(); }
+  function saveCart() { try { var c = {}; Object.keys(qty).forEach(function (k) { if (qty[k] > 0) c[k] = qty[k]; }); localStorage.setItem(CART, JSON.stringify({ items: c, promo: promo ? promo.code : ($("promoInput").value.trim().toUpperCase() || null), at: Date.now() })); } catch (e) {} }
+  function loadCart() {
+    try {
+      var c = JSON.parse(localStorage.getItem(CART) || "null");
+      if (!c || !c.items || Date.now() - (c.at || 0) > 7 * 864e5) return;   // forget carts older than a week
+      var max = (cfg && cfg.max_qty_per_item) || 10;
+      products().forEach(function (p) { var n = Math.floor(+c.items[p.id] || 0); if (n > 0) qty[p.id] = Math.min(n, max); });
+      if (c.promo) $("promoInput").value = c.promo;
+    } catch (e) {}
+  }
   function phoneOf(ccId, id) { var d = $(id).value.replace(/[^0-9]/g, ""); return d ? $(ccId).value + d : ""; }
 
   /* ---------- start ---------- */
@@ -36,7 +46,7 @@
       $("ibanText").textContent = ibanPretty(cfg.iban); $("accName").textContent = cfg.account_name ? "Account name: " + cfg.account_name : "";
       if (cfg.delivery_text) $("doneNote").textContent = cfg.delivery_text;
       $("formArea").hidden = false; $("findArea").hidden = false; $("poBar").hidden = false;
-      renderProducts();
+      loadCart(); renderProducts();
       return resume();
     }, showNotReady);
   }
@@ -65,6 +75,7 @@
     c.querySelector(".po-qty output").textContent = n;
   }
   function renderTotals() {
+    if (cfg) saveCart();
     var ls = lines(), count = ls.reduce(function (a, l) { return a + l.qty; }, 0);
     var promoLine = promo && promo.discount_fils ? "<small>" + count + " item" + (count > 1 ? "s" : "") + " · " + esc(promo.code) + (cashOff() ? " −" + bd(cashOff()) : "") + (giftFils() ? " + 🎁" : "") + "</small>" : "<small>" + count + " item" + (count > 1 ? "s" : "") + "</small>";
     $("summary").innerHTML = count ? promoLine + "<b>" + bd(payable()) + "</b>" : "<small>Your order</small><b>Tap Add on an item</b>";
@@ -249,7 +260,7 @@
   });
 
   function finish() {
-    var o = hold; clearInterval(timerT); forget(); hold = null; busy = false; $("okBtn").textContent = "OK, check my payment";
+    var o = hold; clearInterval(timerT); forget(); try { localStorage.removeItem(CART); } catch (e) {} hold = null; busy = false; $("okBtn").textContent = "OK, check my payment";
     showDone(o);
   }
 
@@ -277,7 +288,7 @@
     return DC.sb.rpc("po_my_order", { p_code: s.code, p_token: s.token }).then(function (r) {
       var o = r.data; if (!o) { forget(); return; }
       if (o.status === "pending_payment" && new Date(o.hold_expires_at) > new Date()) enterPaying({ code: o.code, token: s.token, amount_fils: o.amount_fils, items: o.items, hold_expires_at: o.hold_expires_at, name: s.name, phone: s.phone });
-      else if (o.paid) { forget(); showDone({ name: s.name, phone: s.phone, items: o.items, amount_fils: o.amount_fils }); }
+      else if (o.paid) { forget(); qty = {}; try { localStorage.removeItem(CART); } catch (e) {} renderProducts(); showDone({ name: s.name, phone: s.phone, items: o.items, amount_fils: o.amount_fils }); }
       else forget();
     });
   }
