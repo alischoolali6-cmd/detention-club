@@ -348,8 +348,8 @@ begin
   if pc.pct_off is not null then disc := disc + floor((sub - idisc) * pc.pct_off / 100.0); end if;
   if pc.fils_off is not null then disc := disc + pc.fils_off; end if;
   disc := disc + giftval;
-  -- always pay at least 0.100 BD
-  disc := greatest(0, least(disc, sub + giftval - 100));
+  -- the discount can never be more than the order (100% off = free order)
+  disc := greatest(0, least(disc, sub + giftval));
   return jsonb_build_object('ok', true, 'code', pc.code, 'label', array_to_string(parts, ' + '), 'discount_fils', disc, 'gifts', gifts,
     'gift_fils', giftval, 'min_fils', pc.min_fils, 'note', v_note, 'letter', pc.letter);
 end $$;
@@ -429,14 +429,19 @@ begin
     exit when not exists (select 1 from po_orders where code = v_code);
   end loop;
   v_hold := now() + make_interval(mins => s.hold_minutes);
-  insert into po_orders (code, customer_type, name, phone, subject, school_section, class_year, items, subtotal_fils, discount_fils, promo_code, amount_fils, hold_expires_at, claim_token_hash)
+  -- a fully free order (100% promo) needs no payment: it is confirmed straight away
+  insert into po_orders (code, customer_type, name, phone, subject, school_section, class_year, items, subtotal_fils, discount_fils, promo_code, amount_fils, hold_expires_at, claim_token_hash,
+                         status, paid, paid_at, paid_fils)
   values (v_code, p_type, trim(p_name), v_phone,
           case when p_type = 'teacher' then trim(p_subject) end,
           case when p_type = 'teacher' then p_section end,
           case when p_type = 'student' then trim(p_class) end,
-          v_items, v_total, v_disc, case when v_promo is not null and v_disc > 0 then v_promo end, v_total - v_disc, v_hold, encode(sha256(convert_to(v_token, 'utf8')), 'hex'));
+          v_items, v_total, v_disc, case when v_promo is not null and v_disc > 0 then v_promo end, v_total - v_disc, v_hold, encode(sha256(convert_to(v_token, 'utf8')), 'hex'),
+          case when v_total - v_disc <= 0 then 'paid' else 'pending_payment' end, v_total - v_disc <= 0,
+          case when v_total - v_disc <= 0 then now() end, case when v_total - v_disc <= 0 then 0 end);
   return jsonb_build_object('code', v_code, 'claim_token', v_token, 'subtotal_fils', v_total, 'discount_fils', v_disc,
-    'promo_code', case when v_disc > 0 then v_promo end, 'amount_fils', v_total - v_disc, 'items', v_items, 'hold_expires_at', v_hold);
+    'promo_code', case when v_disc > 0 then v_promo end, 'amount_fils', v_total - v_disc, 'items', v_items, 'hold_expires_at', v_hold,
+    'free', v_total - v_disc <= 0);
 end $$;
 
 revoke all on function po_promo_used(text) from public;

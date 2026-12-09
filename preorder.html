@@ -72,7 +72,8 @@
       <h2>Pay with Benefit</h2>
       <div class="fc-summary" data-sum></div>
       <div class="form-card" style="display:grid;gap:var(--space-md)">
-        <div>
+        <div class="notice" id="freeNote" hidden style="background:#d9f7c8">🎉 <b>Your order is free!</b> No payment needed. Press <b>"Confirm my free order"</b> below.</div>
+        <div id="payInfo">
           <p><b>Pay <span id="payAmount"></span></b> by Benefit to this account. <span class="muted">Paying more is fine, paying less is not.</span></p>
           <div class="fc-iban"><div><small>IBAN</small><code id="ibanText"></code></div><button type="button" class="btn btn--ghost btn--sm" id="copyIban">Copy</button></div>
           <p class="stock-note" id="accName"></p>
@@ -124,7 +125,7 @@
   <section id="doneArea" hidden class="fc-done">
     <div class="form-card" style="display:grid;gap:var(--space-md)">
       <h2 style="font-size:var(--text-xl)">Your order is confirmed!</h2>
-      <p>Our AI checked your payment and it is confirmed. Thank you!</p>
+      <p id="doneMsg">Our AI checked your payment and it is confirmed. Thank you!</p>
       <div class="code-box" id="doneWho" style="font-size:clamp(1.2rem,5vw,1.8rem)"></div>
       <ul class="items-list" id="doneItems"></ul>
       <div class="notice" id="doneNote">We will deliver your order to you at Quest School within 1 day.</div>

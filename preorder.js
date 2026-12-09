@@ -89,14 +89,18 @@
     if (cfg) saveCart();
     var ls = lines(), count = ls.reduce(function (a, l) { return a + l.qty; }, 0);
     var promoLine = promo && promo.discount_fils ? "<small>" + count + " item" + (count > 1 ? "s" : "") + " · " + esc(promo.code) + (cashOff() ? " −" + bd(cashOff()) : "") + (giftFils() ? " + 🎁" : "") + "</small>" : "<small>" + count + " item" + (count > 1 ? "s" : "") + "</small>";
-    $("summary").innerHTML = count ? promoLine + "<b>" + bd(payable()) + "</b>" : "<small>Your order</small><b>Tap Add on an item</b>";
+    $("summary").innerHTML = count ? promoLine + "<b>" + (promo && payable() <= 0 ? "FREE" : bd(payable())) + "</b>" : "<small>Your order</small><b>Tap Add on an item</b>";
     $("next1").disabled = !count;
     document.querySelectorAll("[data-sum]").forEach(function (x) {
       x.innerHTML = ls.map(function (l) { return esc(l.qty + " × " + l.name) + ' <span class="muted">' + bd(l.price_fils * l.qty) + "</span>"; }).join("<br>") +
         (promo && promo.gifts && promo.gifts.length ? promo.gifts.map(function (g) { return "<br>🎁 " + esc(g.qty + " × " + g.name) + ' <b>FREE</b>'; }).join("") : "") +
         (cashOff() ? '<br>Promo <b>' + esc(promo.code) + "</b> <span class=\"muted\">−" + bd(cashOff()) + "</span>" : "") +
-        (count ? "<br><b>Total: " + bd(payable()) + "</b>" : "");
+        (count ? "<br><b>Total: " + (promo && payable() <= 0 ? "FREE" : bd(payable())) + "</b>" : "");
     });
+    var free = !hold && !!promo && lines().length > 0 && payable() <= 0;
+    $("freeNote").hidden = !free; $("payInfo").hidden = free;
+    $("paySteps").hidden = free || !!hold; document.querySelector(".po-steps--shot").hidden = free;
+    if (!busy) $("startPay").textContent = free ? "Confirm my free order" : "I'm ready to pay";
     $("payAmount").textContent = bd(hold ? hold.amount_fils : payable()); document.querySelectorAll(".js-pay").forEach(function (x) { x.textContent = bd(hold ? hold.amount_fils : payable()); }); $("payAmount2").textContent = bd(hold ? hold.amount_fils : payable());
     if (promo) showPromo();
   }
@@ -213,7 +217,12 @@
     DC.sb.rpc("po_create_order", { p_type: d.type, p_name: d.name, p_phone: d.phone, p_subject: d.subject, p_section: d.section, p_class: d.cls,
       p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null }).then(function (r) {
       busy = false; $("startPay").disabled = false; $("startPay").textContent = "I'm ready to pay";
-      if (r.error) { $("err3").textContent = errText(r.error); return; }
+      if (r.error) { $("err3").textContent = errText(r.error); renderTotals(); return; }
+      if (r.data.free) {   // 100% promo: confirmed without payment
+        forget(); qty = {}; try { localStorage.removeItem(CART); } catch (e) {} renderProducts();
+        showDone({ name: d.name, phone: d.phone, items: r.data.items, amount_fils: 0, discount_fils: r.data.discount_fils || 0, promo: r.data.promo_code || null, free: true });
+        return;
+      }
       var o = { code: r.data.code, token: r.data.claim_token, amount_fils: r.data.amount_fils, discount_fils: r.data.discount_fils || 0, promo: r.data.promo_code || null, items: r.data.items, hold_expires_at: r.data.hold_expires_at, name: d.name, phone: d.phone };
       remember(o); enterPaying(o);
     });
@@ -303,8 +312,9 @@
   function showDone(o) {
     $("formArea").hidden = true; $("poIntro").hidden = true; $("poBar").hidden = true; $("doneArea").hidden = false; $("findArea").hidden = false;
     $("doneWho").textContent = o.name || "Thank you!";
+    $("doneMsg").textContent = o.free ? "Your free order is confirmed. No payment needed. Thank you!" : "Our AI checked your payment and it is confirmed. Thank you!";
     $("doneItems").innerHTML = (o.items || []).map(function (l) { return "<li><span>" + (l.free ? "🎁 " : "") + esc(l.qty + " × " + l.name) + "</span><span><b>" + (l.free ? "FREE" : bd(l.price_fils * l.qty)) + "</b></span></li>"; }).join("") +
-      ((o.discount_fils || 0) > freeFils(o.items) ? "<li><span>Promo " + esc(o.promo || "") + "</span><span>−" + bd(o.discount_fils - freeFils(o.items)) + "</span></li>" : "") + "<li><span><b>Total paid</b></span><span><b>" + bd(o.amount_fils) + "</b></span></li>";
+      ((o.discount_fils || 0) > freeFils(o.items) ? "<li><span>Promo " + esc(o.promo || "") + "</span><span>−" + bd(o.discount_fils - freeFils(o.items)) + "</span></li>" : "") + "<li><span><b>Total paid</b></span><span><b>" + (o.free || !o.amount_fils ? "FREE" : bd(o.amount_fils)) + "</b></span></li>";
     if (o.phone) $("findPhone").value = o.phone;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
