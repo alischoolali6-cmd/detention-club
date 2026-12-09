@@ -653,3 +653,4 @@ body.is-checking{ overflow:hidden; }
 .po-letter-edit{ width:min(36rem,94vw); border:var(--border-w,3px) solid var(--color-ink,#111); border-radius:16px; padding:18px; }
 .po-letter-edit::backdrop{ background:rgba(0,0,0,.35); }
 .po-letter-edit textarea, #pmLetter{ width:100%; font:inherit; padding:10px; border:2px solid var(--color-ink,#111); border-radius:10px; resize:vertical; }
+.po-goback{ margin-top:8px; }

@@ -137,12 +137,19 @@
   $("letterClose").addEventListener("click", closeLetter);
   $("letterBox").addEventListener("click", function (e) { if (e.target === $("letterBox")) closeLetter(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("letterBox").hidden) closeLetter(); });
-  $("promoText").addEventListener("click", function (e) { if (e.target.closest("[data-letter]")) openLetter(); });
+  $("promoText").addEventListener("click", function (e) {
+    if (e.target.closest("[data-letter]")) openLetter();
+    if (e.target.closest("[data-goback]") && !hold) {
+      var item = promo && /item discount/.test(promo.note || "");
+      go(1); window.scrollTo({ top: 0, behavior: "smooth" });
+      toast(item ? "Add the item from your promo code, then press Next. Your code stays on." : "Add more items, then press Next. Your code stays on.");
+    }
+  });
   function showPromo() {
     if (!promo) { $("promoApplied").hidden = true; $("promoForm").hidden = false; return; }
     $("promoApplied").hidden = false; $("promoForm").hidden = true;
     $("promoText").innerHTML = "<b>" + esc(promo.code) + "</b> · " + esc(promo.label || "") +
-      (promo.note ? '<br><small>' + esc(promo.note) + "</small>" : promo.discount_fils ? " · you save <b>" + bd(promo.discount_fils) + "</b>" : "") +
+      (promo.note ? '<br><small>' + esc(promo.note) + "</small>" + (hold ? "" : '<br><button type="button" class="btn btn--sm po-goback" data-goback>← Go back and add ' + (/item discount/.test(promo.note) ? "the item" : "more items") + "</button>") : promo.discount_fils ? " · you save <b>" + bd(promo.discount_fils) + "</b>" : "") +
       (promo.letter ? '<br><button type="button" class="po-letter__link" data-letter>💌 Read your letter</button>' : "");
   }
   $("promoRemove").addEventListener("click", function () { if (hold) return; promo = null; $("promoInput").value = ""; showPromo(); renderTotals(); });
