@@ -633,3 +633,23 @@ body:has(.po-bar:not([hidden])) #chrome-footer, body:has(.po-bar:not([hidden])) 
 @keyframes po-spin{ to{ transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce){ .po-checking__ring{ animation-duration:2.4s; } }
 body.is-checking{ overflow:hidden; }
+/* promo letter */
+.po-letter{ position:fixed; inset:0; z-index:1001; display:grid; place-items:center; padding:18px;
+  background:rgba(40,20,30,.35); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+.po-letter[hidden]{ display:none; }
+.po-letter__card{ width:min(30rem,100%); max-height:90vh; display:grid; gap:12px; grid-template-rows:auto auto minmax(0,1fr) auto;
+  text-align:center; animation:po-letter-in .5s cubic-bezier(.2,.9,.3,1.2); }
+.po-letter__card h2{ color:#fff; margin:0; font-size:1.4rem; text-shadow:0 2px 8px rgba(0,0,0,.35); }
+.po-letter__env{ font-size:3.2rem; line-height:1; animation:po-letter-bob 1.6s ease-in-out infinite; }
+.po-letter__paper{ overflow:auto; text-align:left; padding:26px 24px 30px; border-radius:6px;
+  background:#fffdf6 repeating-linear-gradient(#fffdf6 0 31px, #e9dcc8 31px 32px); background-position:0 22px;
+  box-shadow:0 18px 40px rgba(0,0,0,.28); border-left:4px double #e7a1a8; transform-origin:top; animation:po-letter-unfold .7s .15s both ease-out;
+  font-family:"Segoe Print","Bradley Hand","Snell Roundhand","Comic Sans MS",cursive; font-size:1.12rem; line-height:32px; color:#3b2a2a; }
+@keyframes po-letter-in{ from{ opacity:0; transform:translateY(30px) scale(.95); } }
+@keyframes po-letter-unfold{ from{ opacity:0; transform:scaleY(.2); } }
+@keyframes po-letter-bob{ 50%{ transform:translateY(-6px) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce){ .po-letter__card,.po-letter__paper,.po-letter__env{ animation:none; } }
+.po-letter__link{ margin-top:6px; background:none; border:0; padding:0; font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; color:inherit; }
+.po-letter-edit{ width:min(36rem,94vw); border:var(--border-w,3px) solid var(--color-ink,#111); border-radius:16px; padding:18px; }
+.po-letter-edit::backdrop{ background:rgba(0,0,0,.35); }
+.po-letter-edit textarea, #pmLetter{ width:100%; font:inherit; padding:10px; border:2px solid var(--color-ink,#111); border-radius:10px; resize:vertical; }

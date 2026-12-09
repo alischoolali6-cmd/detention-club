@@ -75,6 +75,7 @@
         <label class="field">Only for orders over (BD, optional)<input id="pmMin" type="number" min="0" step="0.5" placeholder="0"></label>
         <label class="field">How many orders can use it in total (optional)<input id="pmMax" type="number" min="1" step="1" placeholder="No limit"></label>
         <label class="field">Ends on (optional)<input id="pmEnd" type="date"></label>
+        <div class="field"><span>💌 Letter (optional) <small class="muted">shown to the customer when they use this code</small></span><textarea id="pmLetter" rows="6" maxlength="3000" placeholder="Dear teacher,&#10;&#10;..."></textarea></div>
         <p class="notice blue" id="pmPreview"></p>
         <p class="err" id="pmErr" role="alert"></p>
         <button class="btn" id="pmBtn">Add promo code</button>
@@ -112,6 +113,15 @@
   </section>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
+<dialog class="po-letter-edit" id="pmLetterDlg">
+  <form method="dialog" style="display:grid;gap:10px">
+    <h3 id="pmLetterTitle">💌 Letter</h3>
+    <p class="muted" style="margin:0">Customers see this letter when they use the code. Leave it empty for no letter.</p>
+    <textarea id="pmLetterText" rows="12" maxlength="3000"></textarea>
+    <p class="muted" style="margin:0;text-align:right"><span id="pmLetterCount">0</span> / 3000</p>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn--ghost btn--sm" value="cancel">Cancel</button><button class="btn btn--sm" id="pmLetterSave" value="save">Save letter</button></div>
+  </form>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="po-admin.js"></script>

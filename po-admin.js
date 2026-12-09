@@ -177,6 +177,7 @@
     row.min_fils = Math.round((+$("pmMin").value || 0) * 1000);
     row.max_uses = +$("pmMax").value ? Math.round(+$("pmMax").value) : null;
     row.expires_at = $("pmEnd").value ? new Date($("pmEnd").value + "T23:59:59+03:00").toISOString() : null;
+    if ($("pmLetter").value.trim()) row.letter = $("pmLetter").value.trim();
     return row;
   }
   function preview() { var r = formPromo(); $("pmPreview").textContent = "Customers get: " + describe(r) + ". Rules: " + rulesOf(r) + "."; }
@@ -198,7 +199,7 @@
       rows.forEach(function (o) { if (o.promo_code && o.paid) { used[o.promo_code] = (used[o.promo_code] || 0) + 1; saved[o.promo_code] = (saved[o.promo_code] || 0) + (o.discount_fils || 0); } });
       $("promoTable").innerHTML = "<tr><th>Code</th><th>Gives</th><th>Rules</th><th>Used</th><th>On</th><th></th></tr>" + promos.map(function (p) {
         return "<tr><td><b>" + esc(p.code) + "</b></td><td>" + esc(describe(p)) + "</td><td>" + esc(rulesOf(p)) + "</td><td>" + (used[p.code] || 0) + (saved[p.code] ? " (−" + bd(saved[p.code]) + ")" : "") +
-          '</td><td><input type="checkbox" data-pmon="' + esc(p.code) + '"' + (p.active ? " checked" : "") + '></td><td><button class="btn btn--ghost btn--sm" data-pmdel="' + esc(p.code) + '" style="color:var(--color-pink)">Delete</button></td></tr>';
+          '</td><td><input type="checkbox" data-pmon="' + esc(p.code) + '"' + (p.active ? " checked" : "") + '></td><td><button class="btn btn--ghost btn--sm" data-pmletter="' + esc(p.code) + '">' + (p.letter ? "💌 Edit letter" : "💌 Add letter") + '</button> <button class="btn btn--ghost btn--sm" data-pmdel="' + esc(p.code) + '" style="color:var(--color-pink)">Delete</button></td></tr>';
       }).join("") + (promos.length ? "" : '<tr><td colspan="6" class="muted">No promo codes yet.</td></tr>');
     });
   }
@@ -213,7 +214,7 @@
     sb.from("po_promos").insert(row).then(function (r) {
       if (r.error) { $("pmErr").textContent = r.error.code === "23505" ? "That code already exists." : r.error.message; return; }
       toast("Promo code " + code + " added");
-      ["pmCode", "pmMin", "pmMax", "pmEnd", "pmQty"].forEach(function (id) { $(id).value = ""; }); $("pmOnce").checked = false; $("pmFor").value = ""; $("pmGifts").innerHTML = "";
+      ["pmCode", "pmMin", "pmMax", "pmEnd", "pmQty", "pmLetter"].forEach(function (id) { $(id).value = ""; }); $("pmOnce").checked = false; $("pmFor").value = ""; $("pmGifts").innerHTML = "";
       ["pmUsePct", "pmUseFix", "pmUseItem", "pmUseGift"].forEach(function (id) { $(id).checked = false; });
       loadPromos();
     });
@@ -222,7 +223,23 @@
     var c = e.target.closest("[data-pmon]"); if (!c) return;
     sb.from("po_promos").update({ active: c.checked }).eq("code", c.dataset.pmon).then(function (r) { if (r.error) toast(r.error.message); else toast(c.checked ? "Turned on" : "Turned off"); });
   });
+  var letterCode = null;
+  $("pmLetterText").addEventListener("input", function () { $("pmLetterCount").textContent = $("pmLetterText").value.length; });
+  $("pmLetterDlg").addEventListener("close", function () {
+    if ($("pmLetterDlg").returnValue !== "save" || !letterCode) return;
+    var text = $("pmLetterText").value.trim() || null, code = letterCode;
+    sb.from("po_promos").update({ letter: text }).eq("code", code).then(function (r) {
+      if (r.error) toast(r.error.message); else { toast(text ? "Letter saved for " + code : "Letter removed from " + code); loadPromos(); }
+    });
+  });
   $("promoTable").addEventListener("click", function (e) {
+    var l = e.target.closest("[data-pmletter]");
+    if (l) {
+      letterCode = l.dataset.pmletter;
+      var p = promos.filter(function (x) { return x.code === letterCode; })[0] || {};
+      $("pmLetterTitle").textContent = "💌 Letter for " + letterCode; $("pmLetterText").value = p.letter || ""; $("pmLetterCount").textContent = (p.letter || "").length;
+      $("pmLetterDlg").returnValue = ""; $("pmLetterDlg").showModal(); $("pmLetterText").focus(); return;
+    }
     var b = e.target.closest("[data-pmdel]"); if (!b) return;
     if (!confirm("Delete promo code " + b.dataset.pmdel + "? Orders that already used it keep their discount.")) return;
     sb.from("po_promos").delete().eq("code", b.dataset.pmdel).then(function (r) { if (r.error) toast(r.error.message); else { toast("Deleted"); loadPromos(); } });

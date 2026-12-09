@@ -149,6 +149,14 @@
 </div>
 <div id="chrome-footer"></div>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="po-letter" id="letterBox" hidden role="dialog" aria-modal="true" aria-labelledby="letterTitle">
+  <div class="po-letter__card">
+    <div class="po-letter__env" aria-hidden="true">💌</div>
+    <h2 id="letterTitle">You've got a letter</h2>
+    <div class="po-letter__paper"><div id="letterText"></div></div>
+    <button type="button" class="btn btn--block" id="letterClose">Close</button>
+  </div>
+</div>
 <div class="po-checking" id="checking" hidden role="alertdialog" aria-modal="true" aria-live="assertive" aria-label="Checking your payment">
   <div class="po-checking__box"><div class="po-checking__ring" aria-hidden="true"></div><p><b>AI is checking your payment…</b></p><p class="muted">This takes a few seconds. Please don't close this page.</p></div>
 </div>

@@ -274,6 +274,11 @@ language sql stable security definer set search_path = public as $$
   where promo_code = p_code and (paid or (status = 'pending_payment' and hold_expires_at > now()))
 $$;
 
+-- Promo codes: an optional letter the customer sees when they use the code
+alter table po_promos add column if not exists letter text;
+alter table po_promos drop constraint if exists po_promos_letter_len;
+alter table po_promos add constraint po_promos_letter_len check (letter is null or length(letter) <= 3000);
+
 -- Works out a promo for priced lines [{id,name,price_fils,qty}]. One code can mix: item discount + % off + BD off + free gifts.
 create or replace function po_promo_calc(p_code text, p_lines jsonb, p_type text, p_phone text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -323,7 +328,7 @@ begin
   end if;
 
   if sub < pc.min_fils then
-    return jsonb_build_object('ok', true, 'code', pc.code, 'label', array_to_string(parts, ' + '), 'discount_fils', 0, 'gifts', '[]'::jsonb,
+    return jsonb_build_object('ok', true, 'code', pc.code, 'label', array_to_string(parts, ' + '), 'discount_fils', 0, 'gifts', '[]'::jsonb, 'letter', pc.letter,
       'note', 'Spend at least ' || to_char(pc.min_fils / 1000.0, 'FM990.000') || ' BD to use this code.');
   end if;
 
@@ -346,7 +351,7 @@ begin
   -- always pay at least 0.100 BD
   disc := greatest(0, least(disc, sub + giftval - 100));
   return jsonb_build_object('ok', true, 'code', pc.code, 'label', array_to_string(parts, ' + '), 'discount_fils', disc, 'gifts', gifts,
-    'gift_fils', giftval, 'min_fils', pc.min_fils, 'note', v_note);
+    'gift_fils', giftval, 'min_fils', pc.min_fils, 'note', v_note, 'letter', pc.letter);
 end $$;
 
 drop function if exists po_check_promo(text);

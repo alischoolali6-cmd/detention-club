@@ -117,8 +117,9 @@
     return DC.sb.rpc("po_check_promo", { p_code: code, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_type: d.type || null, p_phone: d.phone || null }).then(function (r) {
       $("promoBtn").disabled = false;
       if (r.error || !r.data || !r.data.ok) { promo = null; showPromo(); renderTotals(); $("promoMsg").textContent = (r.data && r.data.message) || "This code does not work."; $("promoMsg").className = "err"; return; }
-      promo = { code: r.data.code, label: r.data.label, discount_fils: r.data.discount_fils || 0, gifts: r.data.gifts || [], note: r.data.note };
+      promo = { code: r.data.code, label: r.data.label, discount_fils: r.data.discount_fils || 0, gifts: r.data.gifts || [], note: r.data.note, letter: r.data.letter || "" };
       $("promoMsg").textContent = ""; showPromo(); renderTotals();
+      if (promo.letter && letterSeen !== promo.code) { letterSeen = promo.code; openLetter(); }
     });
   }
   $("promoForm").addEventListener("submit", function (e) {
@@ -126,11 +127,23 @@
     var code = $("promoInput").value.trim().toUpperCase(); $("promoMsg").textContent = ""; $("promoMsg").className = "stock-note";
     if (code) checkPromo(code);
   });
+  var letterSeen = null;
+  function openLetter() {
+    if (!promo || !promo.letter) return;
+    $("letterText").innerHTML = esc(promo.letter).replace(/\n/g, "<br>");
+    $("letterBox").hidden = false; document.body.classList.add("is-checking"); $("letterClose").focus();
+  }
+  function closeLetter() { $("letterBox").hidden = true; document.body.classList.remove("is-checking"); }
+  $("letterClose").addEventListener("click", closeLetter);
+  $("letterBox").addEventListener("click", function (e) { if (e.target === $("letterBox")) closeLetter(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("letterBox").hidden) closeLetter(); });
+  $("promoText").addEventListener("click", function (e) { if (e.target.closest("[data-letter]")) openLetter(); });
   function showPromo() {
     if (!promo) { $("promoApplied").hidden = true; $("promoForm").hidden = false; return; }
     $("promoApplied").hidden = false; $("promoForm").hidden = true;
     $("promoText").innerHTML = "<b>" + esc(promo.code) + "</b> · " + esc(promo.label || "") +
-      (promo.note ? '<br><small>' + esc(promo.note) + "</small>" : promo.discount_fils ? " · you save <b>" + bd(promo.discount_fils) + "</b>" : "");
+      (promo.note ? '<br><small>' + esc(promo.note) + "</small>" : promo.discount_fils ? " · you save <b>" + bd(promo.discount_fils) + "</b>" : "") +
+      (promo.letter ? '<br><button type="button" class="po-letter__link" data-letter>💌 Read your letter</button>' : "");
   }
   $("promoRemove").addEventListener("click", function () { if (hold) return; promo = null; $("promoInput").value = ""; showPromo(); renderTotals(); });
 
