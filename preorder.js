@@ -230,8 +230,8 @@
 
   $("okBtn").addEventListener("click", function () {
     if (!hold || !shot || busy) return;
-    busy = true; $("okBtn").disabled = true; $("okBtn").innerHTML = '<span class="spin" aria-hidden="true"></span> Checking your payment…';
-    $("checkResult").innerHTML = '<p class="muted">Checking your screenshot. This takes a few seconds, please wait.</p>';
+    busy = true; $("okBtn").disabled = true; $("okBtn").innerHTML = '<span class="spin" aria-hidden="true"></span> AI is checking your payment…';
+    $("checkResult").innerHTML = '<p class="muted">Our AI is checking your screenshot. This takes a few seconds, please wait.</p>';
     var back = function () { busy = false; $("okBtn").textContent = "OK, check my payment"; $("okBtn").disabled = !shot; };
     DC.sb.functions.invoke("verify-payments", { body: { kind: "preorder", code: hold.code, token: hold.token, image_base64: shot.base64, media_type: shot.media_type } }).then(function (r) {
       var d = r.data;

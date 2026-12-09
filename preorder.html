@@ -19,7 +19,7 @@
       <summary><b>Good to know</b> (delivery and payment)</summary>
       <ul class="fc-rules">
         <li>Pre-orders are only for <b>Quest School teachers</b>.</li>
-        <li>Payment is by <b>Benefit only</b>. Upload the screenshot of your payment and it is checked straight away.</li>
+        <li>Payment is by <b>Benefit only</b>. Upload the screenshot of your payment and our <b>AI checks it straight away</b>, so your order is confirmed in seconds.</li>
         <li>We deliver your order to you at school within <b>1 day</b>.</li>
         <li>Your payment screenshot is only used to check your payment.</li>
       </ul>
@@ -89,6 +89,7 @@
             <li>Press <b>Copy</b> next to the IBAN above.</li>
             <li>Open <b>BenefitPay</b>, choose <b>transfer to IBAN</b>, paste our IBAN and send at least <b class="js-pay"></b>.</li>
             <li>Take the screenshot the right way (see below), then come back to this page and upload it.</li>
+            <li>Our <b>AI checks your screenshot</b> in a few seconds and confirms your order straight away.</li>
           </ol>
         </div>
         <div class="po-steps po-steps--shot">
@@ -97,7 +98,7 @@
             <li><b>Don't</b> screenshot the screen that appears right after you send.</li>
             <li>Close it and open the <b>Transactions</b> tab in BenefitPay.</li>
             <li>Tap <b>our payment</b> in the list to open it.</li>
-            <li>Take a screenshot of that page. It shows the amount, the IBAN, the date and time and the Ref number.</li>
+            <li>Take a screenshot of that page. It shows the amount, the IBAN, the date and time and the Ref number, which our AI needs to check your payment.</li>
           </ol>
         </div>
         <p class="err" id="err3" role="alert"></p>
@@ -105,7 +106,7 @@
 
         <div id="uploadBox" hidden style="display:grid;gap:var(--space-md)">
           <div class="notice" id="holdNotice"></div>
-          <div class="notice blue"><b>Now:</b> send at least <b id="payAmount2"></b> to the IBAN above in BenefitPay. Then close the "sent" screen, open the <b>Transactions</b> tab, tap our payment and screenshot that page. Upload it here. The payment must be <b>less than 30 minutes old</b>.</div>
+          <div class="notice blue"><b>Now:</b> send at least <b id="payAmount2"></b> to the IBAN above in BenefitPay. Then close the "sent" screen, open the <b>Transactions</b> tab, tap our payment and screenshot that page. Upload it here and our AI checks it in a few seconds. The payment must be <b>less than 30 minutes old</b>.</div>
           <label class="field">Screenshot of your Benefit payment<input id="shotFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
           <img id="shotPreview" alt="Your screenshot" hidden style="max-width:100%;max-height:280px;border:var(--border-w) solid var(--color-ink);border-radius:14px;object-fit:contain;background:var(--color-paper-2)">
           <div id="checkResult"></div>
@@ -122,7 +123,7 @@
   <section id="doneArea" hidden class="fc-done">
     <div class="form-card" style="display:grid;gap:var(--space-md)">
       <h2 style="font-size:var(--text-xl)">Your order is confirmed!</h2>
-      <p>Your payment was checked and confirmed. Thank you!</p>
+      <p>Our AI checked your payment and it is confirmed. Thank you!</p>
       <div class="code-box" id="doneWho" style="font-size:clamp(1.2rem,5vw,1.8rem)"></div>
       <ul class="items-list" id="doneItems"></ul>
       <div class="notice" id="doneNote">We will deliver your order to you at Quest School within 1 day.</div>
