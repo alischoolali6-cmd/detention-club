@@ -195,6 +195,22 @@
     $("err3").textContent = "The time to pay ran out. If you have not paid yet, press the button to try again."; $("shotFile").value = ""; $("shotPreview").hidden = true; $("okBtn").disabled = true;
   }
 
+  $("cancelOrder").addEventListener("click", function () {
+    if (!hold || busy) return;
+    if (!confirm("Cancel this order?\n\nOnly cancel if you have NOT sent the money yet. Your items stay in your cart so you can change them.")) return;
+    var b = $("cancelOrder"); b.disabled = true; b.textContent = "Cancelling…";
+    DC.sb.rpc("po_cancel_order", { p_code: hold.code, p_token: hold.token }).then(function (r) {
+      b.disabled = false; b.textContent = "✕ Cancel and change my items";
+      var d = r.data;
+      if (r.error || !d) { $("checkResult").innerHTML = '<p class="err">Could not cancel. Check your internet and try again.</p>'; return; }
+      if (!d.ok) { $("checkResult").innerHTML = '<p class="err">' + esc(d.message || "Could not cancel.") + "</p>"; return; }
+      clearInterval(timerT); forget();
+      hold = null; shot = null; $("uploadBox").hidden = true; $("startPay").hidden = false; $("back3").hidden = false; $("paySteps").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
+      $("err3").textContent = ""; $("checkResult").innerHTML = ""; $("shotFile").value = ""; $("shotPreview").hidden = true; $("okBtn").disabled = true;
+      go(1); renderProducts(); window.scrollTo({ top: 0, behavior: "smooth" }); toast("Order cancelled. You can change your items now.");
+    }, function () { b.disabled = false; b.textContent = "✕ Cancel and change my items"; $("checkResult").innerHTML = '<p class="err">Could not cancel. Check your internet and try again.</p>'; });
+  });
+
   $("shotFile").addEventListener("change", function () {
     var f = this.files[0]; shot = null; $("okBtn").disabled = true; $("shotPreview").hidden = true; $("checkResult").innerHTML = "";
     if (!f) return;

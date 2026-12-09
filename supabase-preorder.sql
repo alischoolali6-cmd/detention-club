@@ -451,6 +451,24 @@ end $$;
 drop trigger if exists po_teachers_only on po_orders;
 create trigger po_teachers_only before insert on po_orders for each row execute function po_teachers_only();
 
+-- Pre-orders: the customer can cancel while the order is waiting for payment
+create or replace function po_cancel_order(p_code text, p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare o po_orders%rowtype;
+begin
+  select * into o from po_orders where code = upper(trim(coalesce(p_code,''))) for update;
+  if not found or o.claim_token_hash is null or o.claim_token_hash <> encode(sha256(convert_to(coalesce(p_token,''), 'utf8')), 'hex') then
+    return jsonb_build_object('ok', false, 'message', 'We could not find this order.');
+  end if;
+  if o.paid then return jsonb_build_object('ok', false, 'paid', true, 'message', 'This order is already paid, so it cannot be cancelled here. Contact us on Instagram.'); end if;
+  if o.status = 'pending_payment' then
+    update po_orders set status = 'cancelled', hold_expires_at = now() where id = o.id;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function po_cancel_order(text,text) from public;
+grant execute on function po_cancel_order(text,text) to anon, authenticated;
+
 -- screenshots go in the same private bucket as before
 do $$ begin
   insert into storage.buckets (id, name, public) values ('fc-payments', 'fc-payments', false) on conflict (id) do nothing;
