@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var KEY = "dc_po_order", CART = "dc_po_cart";
+  var KEY = "dc_po_order", CART = "dc_po_cart", ME = "dc_po_me";
   var cfg = null, qty = {}, hold = null, shot = null, timerT = null, busy = false;
 
   DC.mountChrome();
@@ -28,6 +28,17 @@
       if (c.promo) $("promoInput").value = c.promo;
     } catch (e) {}
   }
+  function saveMe() {
+    try { localStorage.setItem(ME, JSON.stringify({ name: $("tName").value, subject: $("tSubject").value, section: section() || "", cc: $("tCC").value, phone: $("tPhone").value })); } catch (e) {}
+  }
+  function loadMe() {
+    try {
+      var m = JSON.parse(localStorage.getItem(ME) || "null"); if (!m) return;
+      $("tName").value = m.name || ""; $("tSubject").value = m.subject || ""; $("tPhone").value = m.phone || "";
+      if (m.cc && [].some.call($("tCC").options, function (o) { return o.value === m.cc; })) $("tCC").value = m.cc;
+      var r = m.section && document.querySelector('input[name="section"][value="' + m.section + '"]'); if (r) r.checked = true;
+    } catch (e) {}
+  }
   function phoneOf(ccId, id) { var d = $(id).value.replace(/[^0-9]/g, ""); return d ? $(ccId).value + d : ""; }
 
   /* ---------- start ---------- */
@@ -46,7 +57,7 @@
       $("ibanText").textContent = ibanPretty(cfg.iban); $("accName").textContent = cfg.account_name ? "Account name: " + cfg.account_name : "";
       if (cfg.delivery_text) $("doneNote").textContent = cfg.delivery_text;
       $("formArea").hidden = false; $("findArea").hidden = false; $("poBar").hidden = false;
-      loadCart(); renderProducts();
+      loadMe(); loadCart(); renderProducts();
       return resume();
     }, showNotReady);
   }
@@ -167,6 +178,7 @@
   document.querySelectorAll('input[name="who"]').forEach(function (r) {
     r.addEventListener("change", function () { $("teacherForm").hidden = who() !== "teacher"; $("studentForm").hidden = who() !== "student"; $("err2").textContent = ""; });
   });
+  $("teacherForm").addEventListener("input", saveMe); $("teacherForm").addEventListener("change", saveMe);
   function details() {
     var w = who();
     if (!w) return { error: "Choose Teacher or Student." };
