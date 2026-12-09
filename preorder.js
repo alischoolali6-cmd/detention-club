@@ -155,8 +155,10 @@
   function missingHtml() {
     var miss = missingItems(); if (!miss.length) return "";
     var deal = pctOf(itemPart());
+    var gifts = (promo.gifts || []).map(function (g) { return "🎁 <b>FREE " + esc(g.qty + " × " + g.name) + "</b>"; });
     return '<div class="po-missing"><p>🛍️ <b>Detention Club added this deal for you:</b> ' + deal + " " + miss.map(function (p) { return "<b>" + esc(p.name) + "</b>"; }).join(" / ") +
-      ". You haven't added it yet. Add it now and you'll get <b>" + deal + "</b>!</p>" +
+      (gifts.length ? " and " + gifts.join(", ") + " (already in your order)" : "") +
+      ". You haven't added the " + miss.map(function (p) { return esc(p.name); }).join(" / ") + " yet. Add it now and you'll get <b>" + deal + "</b>!</p>" +
       miss.map(function (p) { return '<button type="button" class="btn btn--sm po-addmiss" data-addmiss="' + p.id + '">➕ Add ' + esc(p.name) + " (" + deal + ")</button>"; }).join("") + "</div>";
   }
   function addMissing(id) {
@@ -176,7 +178,7 @@
   function fillReward() {
     var gifts = promo.gifts || [], parts = promoParts().filter(function (x) { return !/^free gift:/.test(x); });
     $("rewardTitle").textContent = gifts.length && !parts.length ? "You got a free gift!" : "You unlocked a surprise!";
-    $("rewardSub").innerHTML = "Code <b>" + esc(promo.code) + "</b> is on." + (promo.discount_fils && !missingItems().length ? " You save <b>" + bd(promo.discount_fils) + "</b>!" : "");
+    $("rewardSub").innerHTML = "🛍️ <b>Detention Club added this for you</b> with code <b>" + esc(promo.code) + "</b>." + (promo.discount_fils && !missingItems().length ? " You save <b>" + bd(promo.discount_fils) + "</b>!" : "");
     $("rewardList").innerHTML =
       gifts.map(function (g) {
         var p = products().filter(function (x) { return x.id === g.id; })[0] || {};
