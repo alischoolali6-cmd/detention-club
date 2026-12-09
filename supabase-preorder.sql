@@ -11,7 +11,7 @@ create table if not exists po_settings (
   hold_minutes int not null default 30 check (hold_minutes between 5 and 120),
   pay_window_minutes int not null default 30 check (pay_window_minutes between 5 and 120),
   max_qty_per_item int not null default 10 check (max_qty_per_item between 1 and 100),
-  delivery_text text not null default 'We deliver your order at Quest School within 1-2 school days.'
+  delivery_text text not null default 'We deliver your order at Quest School within 1 school day.'
 );
 insert into po_settings (id) values (1) on conflict (id) do nothing;
 -- copy the IBAN you already set for FC 27, if there is one
