@@ -192,6 +192,7 @@
   function openReward() {
     if (!promo) return;
     fillReward(); confetti();
+    $("rewardClose").textContent = promo.letter && letterSeen !== promo.code ? "Continue to your letter 💌" : "Yay! Continue";
     $("rewardBox").hidden = false; document.body.classList.add("is-checking"); $("rewardClose").focus();
   }
   function closeReward() {
@@ -201,9 +202,7 @@
   $("rewardClose").addEventListener("click", closeReward);
   $("rewardBox").addEventListener("click", function (e) {
     var a = e.target.closest("[data-addmiss]"); if (a) { addMissing(+a.dataset.addmiss); return; }
-    if (e.target === $("rewardBox")) closeReward();
-  });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("rewardBox").hidden) closeReward(); });
+  });   // stays open until "Continue" is pressed
 
   var letterSeen = null;
   function openLetter() {
