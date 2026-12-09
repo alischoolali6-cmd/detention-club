@@ -75,7 +75,7 @@
       <div class="fc-summary" data-sum></div>
       <div class="form-card" style="display:grid;gap:var(--space-md)">
         <div>
-          <p><b>Pay exactly <span id="payAmount"></span></b> by Benefit to this account:</p>
+          <p><b>Pay <span id="payAmount"></span></b> by Benefit to this account. <span class="muted">Paying more is fine, paying less is not.</span></p>
           <div class="fc-iban"><div><small>IBAN</small><code id="ibanText"></code></div><button type="button" class="btn btn--ghost btn--sm" id="copyIban">Copy</button></div>
           <p class="stock-note" id="accName"></p>
         </div>
@@ -89,7 +89,7 @@
 
         <div id="uploadBox" hidden style="display:grid;gap:var(--space-md)">
           <div class="notice" id="holdNotice"></div>
-          <div class="notice blue">Send <b id="payAmount2"></b> to the IBAN above, then upload the screenshot of the finished payment. It must show the amount, the IBAN, and the date and time, and be <b>less than 30 minutes old</b>.</div>
+          <div class="notice blue">Send at least <b id="payAmount2"></b> to the IBAN above, then upload the screenshot of the finished payment. It must show the amount, the IBAN, and the date and time, and be <b>less than 30 minutes old</b>.</div>
           <label class="field">Screenshot of your Benefit payment<input id="shotFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
           <img id="shotPreview" alt="Your screenshot" hidden style="max-width:100%;max-height:280px;border:var(--border-w) solid var(--color-ink);border-radius:14px;object-fit:contain;background:var(--color-paper-2)">
           <div id="checkResult"></div>
