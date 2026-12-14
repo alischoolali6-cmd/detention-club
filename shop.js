@@ -104,10 +104,10 @@
     if (window.DC_CONFIG && DC_CONFIG.preorderEnabled) document.documentElement.setAttribute("data-booking", "on");
     if (base) {
       var links = EVENT
-        ? '<li><a href="index.html">Home</a></li><li><a href="index.html#event">Event</a></li><li><a href="index.html#shop">Our Toys</a></li><li data-fc><a href="preorder.html">Pre-order</a></li><li><a href="index.html#contact">Contact</a></li>'
+        ? '<li><a href="index.html">Home</a></li><li><a href="index.html#event">Event</a></li><li><a href="index.html#shop">Our Toys</a></li><li data-fc><a href="preorder.html">Order &amp; pick up</a></li><li><a href="index.html#contact">Contact</a></li>'
         : '<li><a href="index.html">Home</a></li><li><a href="index.html#shop">Shop</a></li><li><a href="track.html">Track Order</a></li><li><a href="index.html#contact">Contact</a></li>';
       var mlinks = EVENT
-        ? '<a href="index.html">Home</a><a href="index.html#event">Event</a><a href="index.html#shop">Our Toys</a><a data-fc href="preorder.html">Pre-order</a><a href="index.html#contact">Contact</a><a href="' + INSTAGRAM + '" target="_blank" rel="noopener">Instagram</a>'
+        ? '<a href="index.html">Home</a><a href="index.html#event">Event</a><a href="index.html#shop">Our Toys</a><a data-fc href="preorder.html">Order &amp; pick up</a><a href="index.html#contact">Contact</a><a href="' + INSTAGRAM + '" target="_blank" rel="noopener">Instagram</a>'
         : '<a href="index.html">Home</a><a href="index.html#shop">Shop</a><a href="track.html">Track Order</a><a href="index.html#contact">Contact</a><a href="' + INSTAGRAM + '" target="_blank" rel="noopener">Instagram</a>';
       var right = EVENT
         ? '<a class="btn btn--sm" href="' + INSTAGRAM + '" target="_blank" rel="noopener">' + IG_ICON + ' Follow us</a>'

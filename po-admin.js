@@ -4,7 +4,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var sb = window.__poSb || supabase.createClient(DC_CONFIG.supabaseUrl, DC_CONFIG.supabaseAnonKey);
   var S = null, rows = [], items = [], timer = null;
-  var LBL = { pending_payment: "Waiting for payment", paid: "To deliver", delivered: "Delivered", cancelled: "Cancelled", expired: "Not paid" };
+  var LBL = { pending_payment: "Waiting for payment", paid: "To pick up", delivered: "Picked up", cancelled: "Cancelled", expired: "Not paid" };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 2600); }
   function bd(f) { return (Number(f) / 1000).toFixed(3) + " BD"; }
@@ -55,13 +55,13 @@
     var paid = rows.filter(function (o) { return o.paid; });
     var money = paid.reduce(function (a, o) { return a + got(o); }, 0);
     var toDo = paid.filter(function (o) { return o.status === "paid"; });
-    $("stats").innerHTML = stat(bd(money), "Total money") + stat(toDo.length, "To deliver") + stat(paid.filter(function (o) { return o.status === "delivered"; }).length, "Delivered") +
+    $("stats").innerHTML = stat(bd(money), "Total money") + stat(toDo.length, "To pick up") + stat(paid.filter(function (o) { return o.status === "delivered"; }).length, "Picked up") +
       stat(paid.filter(function (o) { return o.customer_type === "teacher"; }).length, "Teacher orders") + stat(paid.filter(function (o) { return o.customer_type === "student"; }).length, "Student orders");
     // what to prepare: total of each item across orders still to deliver
     var need = {};
     toDo.forEach(function (o) { (o.items || []).forEach(function (l) { need[l.name] = (need[l.name] || 0) + l.qty; }); });
     var keys = Object.keys(need).sort(function (a, b) { return need[b] - need[a]; });
-    $("toMake").innerHTML = keys.length ? '<div class="notice blue"><b>Items to prepare for delivery:</b> ' + keys.map(function (k) { return esc(need[k] + " × " + k); }).join(" · ") + "</div>" : "";
+    $("toMake").innerHTML = keys.length ? '<div class="notice blue"><b>Items to prepare for pick up:</b> ' + keys.map(function (k) { return esc(need[k] + " × " + k); }).join(" · ") + "</div>" : "";
 
     var q = $("q").value.trim().toLowerCase(), st = $("fStatus").value, w = $("fWho").value;
     var list = rows.filter(function (o) {
@@ -78,8 +78,8 @@
         ((o.discount_fils || 0) > freeOf(o) ? "<li><span>Promo " + esc(o.promo_code || "") + "</span><span>−" + bd(o.discount_fils - freeOf(o)) + "</span></li>" : "") +
         "<li><span><b>Total</b></span><span><b>" + bd(o.amount_fils) + "</b>" + extra + "</span></li></ul>" +
         '<div class="actions">' +
-          (o.status === "paid" ? '<button class="btn btn--sm" data-act="deliver" data-id="' + o.id + '">Delivered</button>' : "") +
-          (o.status === "delivered" ? '<button class="btn btn--ghost btn--sm" data-act="undeliver" data-id="' + o.id + '">Not delivered yet</button>' : "") +
+          (o.status === "paid" ? '<button class="btn btn--sm" data-act="deliver" data-id="' + o.id + '">✓ Picked up</button>' : "") +
+          (o.status === "delivered" ? '<button class="btn btn--ghost btn--sm" data-act="undeliver" data-id="' + o.id + '">Not picked up yet</button>' : "") +
           (o.screenshot_path ? '<button class="btn btn--ghost btn--sm" data-act="shot" data-path="' + esc(o.screenshot_path) + '">Screenshot</button>' : "") +
           '<button class="btn btn--ghost btn--sm" data-act="del" data-id="' + o.id + '" style="color:var(--color-pink)">Delete</button></div></div>';
     }).join("") || '<p class="muted">No orders here.</p>';
@@ -93,8 +93,8 @@
     var b = e.target.closest("[data-act]"); if (!b) return;
     var id = b.dataset.id, o = byId(id);
     if (b.dataset.act === "shot") return shot(b.dataset.path);
-    if (b.dataset.act === "deliver") return sb.from("po_orders").update({ status: "delivered", delivered_at: new Date().toISOString() }).eq("id", id).then(function (r) { done(r, "Marked as delivered"); });
-    if (b.dataset.act === "undeliver") return sb.from("po_orders").update({ status: "paid", delivered_at: null }).eq("id", id).then(function (r) { done(r, "Moved back to To deliver"); });
+    if (b.dataset.act === "deliver") return sb.from("po_orders").update({ status: "delivered", delivered_at: new Date().toISOString() }).eq("id", id).then(function (r) { done(r, "Marked as picked up"); });
+    if (b.dataset.act === "undeliver") return sb.from("po_orders").update({ status: "paid", delivered_at: null }).eq("id", id).then(function (r) { done(r, "Moved back to To pick up"); });
     if (b.dataset.act === "del" && o) {
       if (!confirm("Delete " + o.name + "'s order? " + (o.paid ? bd(got(o)) + " is removed from the total. " : "") + "This cannot be undone.")) return;
       if (o.screenshot_path) sb.storage.from("fc-payments").remove([o.screenshot_path]).then(function () {});
@@ -270,7 +270,7 @@
       var v = r.data || [], uniq = {}, days = {}, po = 0;
       v.forEach(function (x) { uniq[x.visitor_id] = 1; var d = x.at.slice(0, 10); days[d] = (days[d] || 0) + 1; if (/preorder/.test(x.path)) po++; });
       var today = new Date().toISOString().slice(0, 10);
-      $("viewStats").innerHTML = stat(v.length, "Views (30 days)") + stat(Object.keys(uniq).length, "Visitors") + stat(days[today] || 0, "Views today") + stat(po, "Pre-order page views");
+      $("viewStats").innerHTML = stat(v.length, "Views (30 days)") + stat(Object.keys(uniq).length, "Visitors") + stat(days[today] || 0, "Views today") + stat(po, "Order page views");
       $("viewTable").innerHTML = "<tr><th>Day</th><th>Views</th></tr>" + Object.keys(days).sort().reverse().map(function (d) { return "<tr><td>" + d + "</td><td>" + days[d] + "</td></tr>"; }).join("");
     });
   }

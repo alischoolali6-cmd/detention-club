@@ -51,7 +51,7 @@
     return DC.sb.rpc("po_get_config").then(function (r) {
       if (r.error || !r.data) { showNotReady(); return; }
       cfg = r.data; built = false;
-      if (!cfg.orders_open) { $("notReady").textContent = "Pre-orders are closed right now. Follow us on Instagram to know when they open."; showNotReady(); return; }
+      if (!cfg.orders_open) { $("notReady").textContent = "Online orders are closed right now. Come and visit our stall!"; showNotReady(); return; }
       var cc = (window.DC_COUNTRIES || [["Bahrain", "+973"]]).map(function (c) { return '<option value="' + c[1] + '"' + (c[0] === "Bahrain" ? " selected" : "") + ">" + esc(c[0]) + " (" + c[1] + ")</option>"; }).join("");
       $("tCC").innerHTML = cc; $("sCC").innerHTML = cc;
       $("ibanText").textContent = ibanPretty(cfg.iban); $("accName").textContent = cfg.account_name ? "Account name: " + cfg.account_name : "";
@@ -294,7 +294,7 @@
       if (r.error) { $("err3").textContent = errText(r.error); renderTotals(); return; }
       if (r.data.free) {   // 100% promo: confirmed without payment
         forget(); qty = {}; try { localStorage.removeItem(CART); } catch (e) {} renderProducts();
-        showDone({ name: d.name, phone: d.phone, items: r.data.items, amount_fils: 0, discount_fils: r.data.discount_fils || 0, promo: r.data.promo_code || null, free: true });
+        showDone({ code: r.data.code, name: d.name, phone: d.phone, items: r.data.items, amount_fils: 0, discount_fils: r.data.discount_fils || 0, promo: r.data.promo_code || null, free: true });
         return;
       }
       var o = { code: r.data.code, token: r.data.claim_token, amount_fils: r.data.amount_fils, discount_fils: r.data.discount_fils || 0, promo: r.data.promo_code || null, items: r.data.items, hold_expires_at: r.data.hold_expires_at, name: d.name, phone: d.phone };
@@ -386,6 +386,7 @@
   function showDone(o) {
     $("formArea").hidden = true; $("poIntro").hidden = true; $("poBar").hidden = true; $("doneArea").hidden = false; $("findArea").hidden = false;
     $("doneWho").textContent = o.name || "Thank you!";
+    $("doneCode").hidden = !o.code; if (o.code) $("doneCode").innerHTML = "Your order code<b>" + esc(o.code) + "</b><span>Show this at our stall to pick up your order</span>";
     $("doneMsg").textContent = o.free ? "Your free order is confirmed. No payment needed. Thank you!" : "Our AI checked your payment and it is confirmed. Thank you!";
     $("doneItems").innerHTML = (o.items || []).map(function (l) { return "<li><span>" + (l.free ? "🎁 " : "") + esc(l.qty + " × " + l.name) + "</span><span><b>" + (l.free ? "FREE" : bd(l.price_fils * l.qty)) + "</b></span></li>"; }).join("") +
       ((o.discount_fils || 0) > freeFils(o.items) ? "<li><span>Promo " + esc(o.promo || "") + "</span><span>−" + bd(o.discount_fils - freeFils(o.items)) + "</span></li>" : "") + "<li><span><b>Total paid</b></span><span><b>" + (o.free || !o.amount_fils ? "FREE" : bd(o.amount_fils)) + "</b></span></li>";
@@ -407,13 +408,13 @@
     return DC.sb.rpc("po_my_order", { p_code: s.code, p_token: s.token }).then(function (r) {
       var o = r.data; if (!o) { forget(); return; }
       if (o.status === "pending_payment" && new Date(o.hold_expires_at) > new Date()) enterPaying({ code: o.code, token: s.token, amount_fils: o.amount_fils, items: o.items, hold_expires_at: o.hold_expires_at, name: s.name, phone: s.phone });
-      else if (o.paid) { forget(); qty = {}; try { localStorage.removeItem(CART); } catch (e) {} renderProducts(); showDone({ name: s.name, phone: s.phone, items: o.items, amount_fils: o.amount_fils }); }
+      else if (o.paid) { forget(); qty = {}; try { localStorage.removeItem(CART); } catch (e) {} renderProducts(); showDone({ code: o.code, name: s.name, phone: s.phone, items: o.items, amount_fils: o.amount_fils }); }
       else forget();
     });
   }
 
   /* ---------- find my order ---------- */
-  var LBL = { paid: "Paid · being prepared", delivered: "Delivered" };
+  var LBL = { paid: "Paid · ready to pick up", delivered: "Picked up" };
   $("findForm").addEventListener("submit", function (e) {
     e.preventDefault(); $("findErr").textContent = ""; $("findResult").innerHTML = "";
     DC.sb.rpc("po_lookup_phone", { p_phone: $("findPhone").value }).then(function (r) {

@@ -685,3 +685,6 @@ body.is-checking{ overflow:hidden; }
 .pm-deal{ border:2px solid var(--color-ink,#111); border-radius:12px; padding:10px; display:grid; gap:6px; background:#fff; }
 .pm-deal__top{ display:grid; grid-template-columns:6rem 1fr auto; gap:8px; align-items:end; }
 .po-missing__list{ margin:0; padding-left:1.1rem; display:grid; gap:3px; }
+.po-pickcode{ margin:0; text-align:center; display:grid; gap:4px; padding:14px; border:var(--border-w,3px) dashed var(--color-ink,#111); border-radius:16px; background:#fff4c2; }
+.po-pickcode b{ font-size:clamp(1.8rem,8vw,2.6rem); letter-spacing:.08em; }
+.po-pickcode span{ font-size:.95rem; }

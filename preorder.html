@@ -3,30 +3,30 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pre-order — Detention Club</title>
-<meta name="description" content="Pre-order Detention Club squishies and fun toys. For Quest School teachers. Pay by Benefit, delivered at school in 1 day.">
+<title>Order &amp; pick up — Detention Club</title>
+<meta name="description" content="Order Detention Club squishies and fun toys online, pay by Benefit and pick up your order at our stall at Quest School.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="chrome-header"></div>
 
 <main class="wrap page">
-  <h1>Pre-order</h1>
+  <h1>Order &amp; pick up</h1>
   <div id="poIntro">
-    <p class="muted" style="max-width:56ch">Order now, we deliver to you at Quest School in 1 day.</p>
-    <div class="fc-chips"><span class="fc-chip">Quest School teachers only</span><span class="fc-chip">Benefit only</span><span class="fc-chip">Delivered in 1 day</span></div>
+    <p class="muted" style="max-width:56ch">Order online now, then come and pick up your order at the <b>Detention Club stall at Quest School</b>. No waiting in line!</p>
+    <div class="fc-chips"><span class="fc-chip">Quest School teachers only</span><span class="fc-chip">Benefit only</span><span class="fc-chip">Pick up at our stall</span></div>
     <details class="fc-good po-good" aria-label="Good to know" open>
-      <summary><b>Good to know</b> (delivery and payment)</summary>
+      <summary><b>Good to know</b> (pick up and payment)</summary>
       <ul class="fc-rules">
-        <li>Pre-orders are only for <b>Quest School teachers</b>.</li>
+        <li>Online orders are only for <b>Quest School teachers</b>.</li>
         <li>Payment is by <b>Benefit only</b>. Upload the screenshot of your payment and our <b>AI checks it straight away</b>, so your order is confirmed in seconds.</li>
-        <li>We deliver your order to you at school within <b>1 day</b>.</li>
+        <li>After you pay, come to the <b>Detention Club stall</b> and show your <b>order code</b> to pick up your order.</li>
         <li>Your payment screenshot is only used to check your payment.</li>
       </ul>
     </details>
   </div>
 
-  <div id="notReady" class="notice" hidden style="margin-top:var(--space-lg)">Pre-orders open soon. Follow us on Instagram to know when.</div>
+  <div id="notReady" class="notice" hidden style="margin-top:var(--space-lg)">Online orders open soon. Follow us on Instagram to know when.</div>
 
   <div id="formArea" hidden>
     <ol class="fc-bar" id="stepBar" aria-label="Order steps">
@@ -42,7 +42,7 @@
     <!-- 2. WHO -->
     <section class="fc-step" data-step="2" hidden aria-label="Your details">
       <h2>Your details</h2>
-      <p class="muted">Pre-orders are only for Quest School teachers.</p>
+      <p class="muted">Online orders are only for Quest School teachers.</p>
       <input type="radio" name="who" value="teacher" checked hidden>
 
       <div class="form-card form-grid" id="teacherForm" style="margin-top:var(--space-md)">
@@ -126,9 +126,10 @@
     <div class="form-card" style="display:grid;gap:var(--space-md)">
       <h2 style="font-size:var(--text-xl)">Your order is confirmed!</h2>
       <p id="doneMsg">Our AI checked your payment and it is confirmed. Thank you!</p>
+      <p class="po-pickcode" id="doneCode" hidden></p>
       <div class="code-box" id="doneWho" style="font-size:clamp(1.2rem,5vw,1.8rem)"></div>
       <ul class="items-list" id="doneItems"></ul>
-      <div class="notice" id="doneNote">We will deliver your order to you at Quest School within 1 day.</div>
+      <div class="notice" id="doneNote">Come to the Detention Club stall at Quest School and show this screen to pick up your order.</div>
       <div class="actions"><button class="btn btn--ghost" id="newOrder">Make another order</button><a class="btn btn--ig" href="https://www.instagram.com/detention_club67/" target="_blank" rel="noopener">Follow us on Instagram</a></div>
     </div>
   </section>

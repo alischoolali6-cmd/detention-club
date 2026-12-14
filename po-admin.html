@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Pre-order Admin — Detention Club</title>
+<title>Orders Admin — Detention Club</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body class="admin">
@@ -21,7 +21,7 @@
 
   <section id="app" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--space-md);flex-wrap:wrap">
-      <h1 style="font-size:var(--text-xl)">Pre-orders</h1>
+      <h1 style="font-size:var(--text-xl)">Orders (pick up)</h1>
       <div class="actions"><button class="btn btn--ghost btn--sm" id="refreshBtn">Refresh</button><a class="btn btn--ghost btn--sm" href="preorder.html">View page</a><button class="btn btn--ghost btn--sm" id="logoutBtn">Log out</button></div>
     </div>
     <div class="tabs-bar" id="tabs">
@@ -38,7 +38,7 @@
       <div id="toMake" style="margin-top:var(--space-md)"></div>
       <div style="display:flex;gap:var(--space-sm);flex-wrap:wrap;align-items:end;margin:var(--space-md) 0 var(--space-sm)">
         <label class="field">Search<input id="q" placeholder="name, phone, class, subject"></label>
-        <label class="field">Show<select id="fStatus"><option value="paid">To deliver</option><option value="delivered">Delivered</option><option value="">All paid</option><option value="pending_payment">Waiting for payment</option><option value="expired">Not paid (expired)</option></select></label>
+        <label class="field">Show<select id="fStatus"><option value="paid">To pick up</option><option value="delivered">Picked up</option><option value="">All paid</option><option value="pending_payment">Waiting for payment</option><option value="expired">Not paid (expired)</option></select></label>
         <label class="field">Who<select id="fWho"><option value="">Everyone</option><option value="teacher">Teachers</option><option value="student">Students</option></select></label>
       </div>
       <div id="orderList"></div>
@@ -86,10 +86,10 @@
 
     <div id="p_settings" hidden>
       <div class="form-card form-grid" style="max-width:38rem">
-        <label class="check"><input type="checkbox" id="sOpen"><span>Pre-orders open</span></label>
+        <label class="check"><input type="checkbox" id="sOpen"><span>Online orders open</span></label>
         <label class="field">IBAN to receive Benefit payments<input id="sIban" autocapitalize="characters"></label>
         <label class="field">Account holder name (optional)<input id="sAcc"></label>
-        <label class="field">Delivery message shown after paying<input id="sDel"></label>
+        <label class="field">Pick-up message shown after paying<input id="sDel"></label>
         <label class="field">Most of one item per order<input id="sMax" type="number" min="1" max="100"></label>
         <p class="err" id="sErr" role="alert"></p>
         <button class="btn" id="sBtn">Save settings</button>
