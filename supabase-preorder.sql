@@ -398,10 +398,12 @@ declare
 begin
   select * into s from po_settings where id = 1;
   if not s.orders_open or s.iban = '' then raise exception 'Pre-orders are closed right now.'; end if;
-  if p_type not in ('teacher','student') then raise exception 'Choose teacher or student.'; end if;
+  if p_type not in ('teacher','student','guest') then raise exception 'Choose teacher, student or parent / visitor.'; end if;
   if length(trim(coalesce(p_name,''))) < 3 or length(p_name) > 80 then raise exception 'Please enter your full name.'; end if;
   if v_phone is not null and (length(regexp_replace(v_phone,'[^0-9]','','g')) < 8 or length(v_phone) > 18) then raise exception 'Please enter a valid phone number.'; end if;
-  if p_type = 'student' then
+  if p_type = 'guest' then
+    if v_phone is null then raise exception 'Please enter your phone number.'; end if;
+  elsif p_type = 'student' then
     if v_phone is null then raise exception 'Students must enter a phone number.'; end if;
     if length(trim(coalesce(p_class,''))) < 1 then raise exception 'Please enter your class and year.'; end if;
   else
@@ -467,14 +469,6 @@ grant execute on function po_check_promo(text,jsonb,text,text) to anon, authenti
 grant execute on function po_create_order(text,text,text,text,text,text,jsonb,text) to anon, authenticated;
 grant execute on function po_promo_used(text) to authenticated;
 
--- Pre-orders: teachers only
-create or replace function po_teachers_only() returns trigger language plpgsql as $$
-begin
-  if new.customer_type is distinct from 'teacher' then raise exception 'Pre-orders are only for Quest School teachers.'; end if;
-  return new;
-end $$;
-drop trigger if exists po_teachers_only on po_orders;
-create trigger po_teachers_only before insert on po_orders for each row execute function po_teachers_only();
 
 -- Pre-orders: the customer can cancel while the order is waiting for payment
 create or replace function po_cancel_order(p_code text, p_token text) returns jsonb
@@ -493,6 +487,12 @@ begin
 end $$;
 revoke all on function po_cancel_order(text,text) from public;
 grant execute on function po_cancel_order(text,text) to anon, authenticated;
+
+-- Orders & pick up: everyone can order (teacher, student, or parent / visitor)
+drop trigger if exists po_teachers_only on po_orders;
+drop function if exists po_teachers_only();
+alter table po_orders drop constraint if exists po_orders_customer_type_check;
+alter table po_orders add constraint po_orders_customer_type_check check (customer_type in ('teacher','student','guest'));
 
 -- screenshots go in the same private bucket as before
 do $$ begin

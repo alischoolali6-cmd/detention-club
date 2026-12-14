@@ -688,3 +688,5 @@ body.is-checking{ overflow:hidden; }
 .po-pickcode{ margin:0; text-align:center; display:grid; gap:4px; padding:14px; border:var(--border-w,3px) dashed var(--color-ink,#111); border-radius:16px; background:#fff4c2; }
 .po-pickcode b{ font-size:clamp(1.8rem,8vw,2.6rem); letter-spacing:.08em; }
 .po-pickcode span{ font-size:.95rem; }
+.po-norefund{ color:#9b1c1c; }
+.po-agree{ align-items:flex-start; padding:10px 12px; border:2px solid #9b1c1c; border-radius:12px; background:#fff1f1; }

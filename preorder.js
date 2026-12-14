@@ -29,14 +29,18 @@
     } catch (e) {}
   }
   function saveMe() {
-    try { localStorage.setItem(ME, JSON.stringify({ name: $("tName").value, subject: $("tSubject").value, section: section() || "", cc: $("tCC").value, phone: $("tPhone").value })); } catch (e) {}
+    try { var m = { who: who() || "", section: section() || "" }; ["tName", "tSubject", "tCC", "tPhone", "sName", "sClass", "sCC", "sPhone", "gName", "gCC", "gPhone"].forEach(function (id) { m[id] = $(id).value; }); localStorage.setItem(ME, JSON.stringify(m)); } catch (e) {}
   }
+  function showWho() { var w = who(); $("teacherForm").hidden = w !== "teacher"; $("studentForm").hidden = w !== "student"; $("guestForm").hidden = w !== "guest"; }
   function loadMe() {
     try {
       var m = JSON.parse(localStorage.getItem(ME) || "null"); if (!m) return;
-      $("tName").value = m.name || ""; $("tSubject").value = m.subject || ""; $("tPhone").value = m.phone || "";
-      if (m.cc && [].some.call($("tCC").options, function (o) { return o.value === m.cc; })) $("tCC").value = m.cc;
+      if (m.name && !m.tName) { m.tName = m.name; m.tSubject = m.subject; m.tCC = m.cc; m.tPhone = m.phone; m.who = "teacher"; }   // older saved details
+      ["tName", "tSubject", "tPhone", "sName", "sClass", "sPhone", "gName", "gPhone"].forEach(function (id) { if (m[id]) $(id).value = m[id]; });
+      ["tCC", "sCC", "gCC"].forEach(function (id) { if (m[id] && [].some.call($(id).options, function (o) { return o.value === m[id]; })) $(id).value = m[id]; });
       var r = m.section && document.querySelector('input[name="section"][value="' + m.section + '"]'); if (r) r.checked = true;
+      var w = m.who && document.querySelector('input[name="who"][value="' + m.who + '"]'); if (w) w.checked = true;
+      showWho();
     } catch (e) {}
   }
   function phoneOf(ccId, id) { var d = $(id).value.replace(/[^0-9]/g, ""); return d ? $(ccId).value + d : ""; }
@@ -53,7 +57,7 @@
       cfg = r.data; built = false;
       if (!cfg.orders_open) { $("notReady").textContent = "Online orders are closed right now. Come and visit our stall!"; showNotReady(); return; }
       var cc = (window.DC_COUNTRIES || [["Bahrain", "+973"]]).map(function (c) { return '<option value="' + c[1] + '"' + (c[0] === "Bahrain" ? " selected" : "") + ">" + esc(c[0]) + " (" + c[1] + ")</option>"; }).join("");
-      $("tCC").innerHTML = cc; $("sCC").innerHTML = cc;
+      $("tCC").innerHTML = cc; $("sCC").innerHTML = cc; $("gCC").innerHTML = cc;
       $("ibanText").textContent = ibanPretty(cfg.iban); $("accName").textContent = cfg.account_name ? "Account name: " + cfg.account_name : "";
       if (cfg.delivery_text) $("doneNote").textContent = cfg.delivery_text;
       $("formArea").hidden = false; $("findArea").hidden = false; $("poBar").hidden = false;
@@ -254,12 +258,18 @@
   $("next1").addEventListener("click", function () { if (!total()) { toast("Add at least one item first."); return; } go(2); });
 
   document.querySelectorAll('input[name="who"]').forEach(function (r) {
-    r.addEventListener("change", function () { $("teacherForm").hidden = who() !== "teacher"; $("studentForm").hidden = who() !== "student"; $("err2").textContent = ""; });
+    r.addEventListener("change", function () { showWho(); saveMe(); $("err2").textContent = ""; });
   });
-  $("teacherForm").addEventListener("input", saveMe); $("teacherForm").addEventListener("change", saveMe);
+  ["teacherForm", "studentForm", "guestForm"].forEach(function (f) { $(f).addEventListener("input", saveMe); $(f).addEventListener("change", saveMe); });
   function details() {
     var w = who();
-    if (!w) return { error: "Choose Teacher or Student." };
+    if (!w) return { error: "Choose Teacher, Student or Parent / visitor." };
+    if (w === "guest") {
+      var gp = phoneOf("gCC", "gPhone");
+      if ($("gName").value.trim().split(/\s+/).length < 2) return { error: "Please enter your full name (first and last name)." };
+      if ($("gPhone").value.replace(/[^0-9]/g, "").length < 8) return { error: "Please enter your phone number." };
+      return { type: "guest", name: $("gName").value.trim(), phone: gp, subject: "", section: "", cls: "" };
+    }
     if (w === "teacher") {
       var tp = phoneOf("tCC", "tPhone");
       if ($("tName").value.trim().length < 3) return { error: "Please enter your name." };
@@ -285,6 +295,7 @@
   /* ---------- 3. pay ---------- */
   $("startPay").addEventListener("click", function () {
     var d = details(); $("err3").textContent = "";
+    if (!$("agreeNoRefund").checked) { $("err3").textContent = "Please tick the box to confirm you will pick up your order (no refunds)."; $("agreeBox").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (d.error) { go(2); $("err2").textContent = d.error; return; }
     if (!total()) { go(1); return; }
     if (busy) return; busy = true; $("startPay").disabled = true; $("startPay").textContent = "Saving your order…";
@@ -306,7 +317,7 @@
     hold = o;
     (o.items || []).forEach(function (l) { if (!l.free) qty[l.id] = l.qty; });
     $("formArea").hidden = false; $("doneArea").hidden = true;
-    go(3); $("startPay").hidden = true; $("back3").hidden = true; $("uploadBox").hidden = false; $("paySteps").hidden = true; $("promoRemove").hidden = true; if (!promo) $("promoBox").hidden = true;
+    go(3); $("startPay").hidden = true; $("back3").hidden = true; $("uploadBox").hidden = false; $("paySteps").hidden = true; $("agreeBox").hidden = true; $("promoRemove").hidden = true; if (!promo) $("promoBox").hidden = true;
     renderProducts(); tick(); clearInterval(timerT); timerT = setInterval(tick, 1000);
   }
   function tick() {
@@ -317,7 +328,7 @@
   }
   function expired() {
     clearInterval(timerT); forget();
-    hold = null; shot = null; $("uploadBox").hidden = true; $("startPay").hidden = false; $("back3").hidden = false; $("paySteps").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
+    hold = null; shot = null; $("uploadBox").hidden = true; $("startPay").hidden = false; $("back3").hidden = false; $("paySteps").hidden = false; $("agreeBox").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
     $("err3").textContent = "The time to pay ran out. If you have not paid yet, press the button to try again."; $("shotFile").value = ""; $("shotPreview").hidden = true; $("okBtn").disabled = true;
   }
 
@@ -331,7 +342,7 @@
       if (r.error || !d) { $("checkResult").innerHTML = '<p class="err">Could not cancel. Check your internet and try again.</p>'; return; }
       if (!d.ok) { $("checkResult").innerHTML = '<p class="err">' + esc(d.message || "Could not cancel.") + "</p>"; return; }
       clearInterval(timerT); forget();
-      hold = null; shot = null; $("uploadBox").hidden = true; $("startPay").hidden = false; $("back3").hidden = false; $("paySteps").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
+      hold = null; shot = null; $("uploadBox").hidden = true; $("startPay").hidden = false; $("back3").hidden = false; $("paySteps").hidden = false; $("agreeBox").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
       $("err3").textContent = ""; $("checkResult").innerHTML = ""; $("shotFile").value = ""; $("shotPreview").hidden = true; $("okBtn").disabled = true;
       go(1); renderProducts(); window.scrollTo({ top: 0, behavior: "smooth" }); toast("Order cancelled. You can change your items now.");
     }, function () { b.disabled = false; b.textContent = "✕ Cancel and change my items"; $("checkResult").innerHTML = '<p class="err">Could not cancel. Check your internet and try again.</p>'; });
@@ -395,7 +406,7 @@
   }
   $("newOrder").addEventListener("click", function () {
     forget(); qty = {}; hold = null; shot = null; promo = null; $("promoInput").value = ""; showPromo();
-    $("doneArea").hidden = true; $("formArea").hidden = false; $("startPay").hidden = false; $("back3").hidden = false; $("uploadBox").hidden = true; $("paySteps").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
+    $("doneArea").hidden = true; $("formArea").hidden = false; $("startPay").hidden = false; $("back3").hidden = false; $("uploadBox").hidden = true; $("paySteps").hidden = false; $("agreeBox").hidden = false; $("promoRemove").hidden = false; $("promoBox").hidden = false;
     $("shotFile").value = ""; $("shotPreview").hidden = true; $("checkResult").innerHTML = ""; $("err3").textContent = "";
     renderProducts(); go(1);
   });

@@ -49,7 +49,7 @@
   function whoLine(o) {
     return o.customer_type === "teacher"
       ? "Teacher · " + esc(o.subject || "") + " · " + (o.school_section === "senior" ? "Senior School" : o.school_section === "junior" ? "Junior School" : "")
-      : "Student · " + esc(o.class_year || "");
+      : o.customer_type === "guest" ? "Parent / visitor" : "Student · " + esc(o.class_year || "");
   }
   function drawOrders() {
     var paid = rows.filter(function (o) { return o.paid; });
