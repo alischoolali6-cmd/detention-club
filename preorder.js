@@ -397,7 +397,7 @@
   function showDone(o) {
     $("formArea").hidden = true; $("poIntro").hidden = true; $("poBar").hidden = true; $("doneArea").hidden = false; $("findArea").hidden = false;
     $("doneWho").textContent = o.name || "Thank you!";
-    $("doneCode").hidden = !o.code; if (o.code) $("doneCode").innerHTML = "Your order code<b>" + esc(o.code) + "</b><span>Show this at our stall to pick up your order</span>";
+    $("doneCode").hidden = !o.code; if (o.code) $("doneCode").innerHTML = "Your order code<b>" + esc(o.code) + "</b><span>Show this at our stall to pick up your order</span><span>📍 <b style=\"font-size:inherit;letter-spacing:0\">National Day CP area, Quest School</b></span>";
     $("doneMsg").textContent = o.free ? "Your free order is confirmed. No payment needed. Thank you!" : "Our AI checked your payment and it is confirmed. Thank you!";
     $("doneItems").innerHTML = (o.items || []).map(function (l) { return "<li><span>" + (l.free ? "🎁 " : "") + esc(l.qty + " × " + l.name) + "</span><span><b>" + (l.free ? "FREE" : bd(l.price_fils * l.qty)) + "</b></span></li>"; }).join("") +
       ((o.discount_fils || 0) > freeFils(o.items) ? "<li><span>Promo " + esc(o.promo || "") + "</span><span>−" + bd(o.discount_fils - freeFils(o.items)) + "</span></li>" : "") + "<li><span><b>Total paid</b></span><span><b>" + (o.free || !o.amount_fils ? "FREE" : bd(o.amount_fils)) + "</b></span></li>";
