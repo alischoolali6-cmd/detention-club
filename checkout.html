@@ -1,200 +1,317 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Checkout — Detention Club</title>
+<title>Checkout · Detention Club</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="site.css">
 </head>
-<body>
-<div id="chrome-header"></div>
+<body data-no-ask>
+<header id="bar"></header>
+<main class="wrap">
+  <div id="coArea" class="co">
+    <div>
+      <h1>Checkout</h1>
+      <div id="closedNote" class="panel" hidden><b>Online orders are paused right now.</b><p class="muted">Message us on Instagram and we'll help you order.</p></div>
 
-<main class="wrap page">
-  <h1>Checkout</h1>
+      <section class="panel" id="pContact" aria-labelledby="hContact">
+        <h2 id="hContact"><span class="mono">01</span> Your details</h2>
+        <label class="field">Full name<input id="fName" autocomplete="name" maxlength="80" placeholder="First and last name"></label>
+        <div class="field"><span>Phone number <small>(we message you before delivery)</small></span>
+          <div class="phone-row"><select id="fCC" aria-label="Country code"><option>+973</option><option>+966</option><option>+971</option><option>+965</option><option>+974</option><option>+968</option></select>
+          <input id="fPhone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="15" placeholder="3XXX XXXX" aria-label="Phone number"></div></div>
+      </section>
 
-  <section id="emptyView" hidden style="padding:0">
-    <p class="muted">Your cart is empty.</p>
-    <p style="margin-top:var(--space-md)"><a class="btn" href="index.html#shop">Browse the shop</a></p>
-  </section>
-
-  <section id="doneView" hidden style="padding:0">
-    <div class="form-card" style="display:grid;gap:var(--space-md)">
-      <h2 style="font-size:var(--text-xl)">Order placed. Thank you!</h2>
-      <p>Your order code is:</p>
-      <div class="code-box" id="doneCode"></div>
-      <div class="actions"><button class="btn btn--ghost" id="copyCode">Copy code</button><a class="btn" id="trackLink" href="track.html">Track my order</a></div>
-      <p class="notice">Save this code. You need it to track your order when you come back to the website. We will confirm your order by email, usually delivering within 1 to 2 days.</p>
-      <p id="donePre" class="notice blue" hidden></p>
-      <p>Total to pay in cash on delivery: <b id="doneTotal"></b></p>
-    </div>
-  </section>
-
-  <section id="formView" hidden style="padding:0">
-    <div class="two-col">
-      <form class="form-card" id="orderForm" novalidate>
-        <div class="form-grid">
-          <label class="field">Full name<input id="fName" autocomplete="name" required maxlength="80"></label>
-          <div class="field"><span>Phone number</span>
-            <div class="phone-row"><select id="fCC" aria-label="Country code" autocomplete="tel-country-code"></select><input id="fPhone" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="e.g. 3XXX XXXX" required maxlength="15" aria-label="Phone number"></div>
-            <small>Our driver calls this number on delivery.</small></div>
-          <label class="field">Email<input id="fEmail" type="email" autocomplete="email" required maxlength="120"><small>We send your order confirmation here.</small></label>
-
-          <h3 style="font-size:var(--text-md);margin-top:var(--space-sm)">Delivery address</h3>
-          <div class="row2">
-            <label class="field">Block number<input id="fBlock" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="e.g. 929" required></label>
-            <label class="field">Road / street number<input id="fRoad" inputmode="numeric" maxlength="12" placeholder="e.g. 34" required></label>
-          </div>
-          <small id="blockInfo" class="muted" style="font-weight:700">Your delivery fee depends on your block.</small>
-          <label class="field">Where do you live?
-            <select id="fType"><option value="House">House</option><option value="Villa">Villa</option><option value="Apartment">Apartment</option></select></label>
-          <label class="field"><span id="numLabel">House number</span><input id="fNum" maxlength="12" required></label>
-          <div class="row2" id="aptRow" hidden>
-            <label class="field">Flat number<input id="fFlat" maxlength="12"></label>
-            <label class="field">Floor<input id="fFloor" maxlength="12"></label>
-          </div>
-          <label class="field">Area / town (optional)<input id="fArea" autocomplete="address-level2" maxlength="80" placeholder="e.g. Riffa"></label>
-          <label class="field">Landmark or note for the driver (optional)<input id="fNotes" maxlength="200" placeholder="e.g. next to the mosque"></label>
-          <label class="check"><input type="checkbox" id="fTerms"><span>I have read and agree to the <a href="terms.html" target="_blank" rel="noopener">Terms and Privacy Policy</a>. I confirm this is a genuine order and I understand that a fake order can be fined BD 50 and may lead to legal action under the laws of Bahrain.</span></label>
-          <p class="err" id="formErr" role="alert"></p>
-          <button class="btn btn--block" id="placeBtn" type="submit">Place order (cash on delivery)</button>
+      <section class="panel" id="pAddr" aria-labelledby="hAddr">
+        <h2 id="hAddr"><span class="mono">02</span> Delivery address</h2>
+        <div class="row3">
+          <label class="field">Block<input id="fBlock" inputmode="numeric" maxlength="4" placeholder="e.g. 912" autocomplete="off"></label>
+          <label class="field">Road<input id="fRoad" maxlength="20" placeholder="e.g. 2345"></label>
+          <label class="field">House / building<input id="fHouse" maxlength="20" placeholder="e.g. 12"></label>
         </div>
-      </form>
-
-      <aside class="form-card" aria-label="Order summary">
-        <h2 style="font-size:var(--text-lg);margin-bottom:var(--space-sm)">Your order</h2>
-        <ul class="items-list" id="sumItems"></ul>
-        <p id="sumPre" class="notice blue" style="margin-bottom:var(--space-sm)" hidden></p>
-        <div class="field" style="margin-bottom:var(--space-sm)">
-          <span>Promo code</span>
-          <div style="display:flex;gap:8px"><input id="promoIn" autocomplete="off" autocapitalize="characters" maxlength="30" placeholder="Enter code" style="min-width:0"><button type="button" class="btn btn--ghost btn--sm" id="promoBtn">Apply</button></div>
-          <small id="promoMsg"></small>
+        <div class="row2">
+          <label class="field"><span>Flat <small>(optional)</small></span><input id="fFlat" maxlength="20"></label>
+          <label class="field"><span>Area <small>(optional)</small></span><input id="fArea" maxlength="60" placeholder="e.g. Riffa"></label>
         </div>
-        <div class="total-row"><span>Items</span><span class="price" id="sumSub"></span></div>
-        <div class="total-row" id="discRow" hidden><span>Discount <span id="discCode"></span></span><span class="price" id="sumDisc"></span></div>
-        <div class="total-row"><span>Delivery</span><span class="price" id="sumFee"></span></div>
-        <hr style="border:none;border-top:2px solid var(--color-ink)">
-        <div class="total-row big"><span>Total</span><span class="price" id="sumTotal"></span></div>
-        <p class="stock-note" style="margin-top:var(--space-sm)">Pay cash to the driver when your order arrives.</p>
-        <p style="margin-top:var(--space-sm)"><a class="link-btn" href="index.html#shop">← Keep shopping</a></p>
-      </aside>
+        <label class="field"><span>Note for the driver <small>(optional)</small></span><input id="fNote" maxlength="300" placeholder="e.g. Grey gate, call when outside"></label>
+        <p class="fee-note" id="feeNote" role="status">Type your block number to see the delivery fee.</p>
+      </section>
+
+      <section class="panel" id="pPay" aria-labelledby="hPay">
+        <h2 id="hPay"><span class="mono">03</span> Pay with Benefit</h2>
+        <div id="beforePay" style="display:grid;gap:var(--space-md)">
+          <div>
+            <div class="promo-row" id="promoForm"><label class="vh" for="promoIn">Promo code</label><input class="input" id="promoIn" maxlength="20" placeholder="Promo code (optional)" autocomplete="off"><button class="btn btn--ghost" id="promoBtn" type="button">Apply</button></div>
+            <div class="promo-on" id="promoOn" hidden><span id="promoText"></span><button class="link" id="promoRm" type="button">Remove</button></div>
+            <p class="err" id="promoErr" role="alert" style="margin-top:6px"></p>
+            <p class="muted" id="promoNote" style="font-size:var(--text-sm);margin-top:6px" hidden></p>
+          </div>
+          <details id="letterBox" hidden><summary class="link" style="list-style:none">A note from Detention Club for you</summary><div class="letter" id="letterText" style="margin-top:10px"></div></details>
+          <ol class="paysteps">
+            <li>Press <b>Continue to payment</b>. We save your order and hold it for <b id="holdMin">30</b> minutes.</li>
+            <li>Send the total to our IBAN in <b>BenefitPay</b> (transfer to IBAN). Paying more is fine, paying less isn't.</li>
+            <li>Open the <b>Transactions</b> tab in BenefitPay, tap the payment, screenshot that page and upload it here.</li>
+            <li>Our <b>AI reads the screenshot</b> and confirms your order in a few seconds.</li>
+          </ol>
+          <p class="err" id="err" role="alert"></p>
+          <button class="btn btn--accent btn--block" id="startPay" type="button">Continue to payment</button>
+        </div>
+
+        <div id="paying" hidden style="display:grid;gap:var(--space-md)">
+          <div class="hold"><span>Order <span class="mono" id="holdCode"></span> is held for you</span><b id="holdTimer">30:00</b></div>
+          <p style="font-size:var(--text-md)">Send <b id="payAmt"></b> by BenefitPay to:</p>
+          <div class="iban"><div><small id="accName">IBAN</small><code id="ibanTx"></code></div><button class="btn btn--ghost btn--sm" id="copyIban" type="button">Copy</button></div>
+          <p class="muted" style="font-size:var(--text-sm)">Then take the screenshot from the <b>Transactions</b> tab (not the screen that shows right after sending). It must show the amount, date, time and Ref number.</p>
+          <label class="drop" id="drop"><input id="shot" type="file" accept="image/png,image/jpeg,image/webp"><span id="dropText"><b>Upload your payment screenshot</b><br><span class="muted">Tap to choose, or drop it here</span></span><img id="shotImg" alt="Your screenshot" hidden></label>
+          <div id="checkRes"></div>
+          <button class="btn btn--accent btn--block" id="checkBtn" type="button" disabled>Check my payment</button>
+          <button class="btn btn--ghost btn--block" id="cancelBtn" type="button">Cancel order (only if you haven't paid)</button>
+        </div>
+      </section>
     </div>
-  </section>
+
+    <aside class="co__aside">
+      <section class="panel" aria-labelledby="hSum">
+        <h2 id="hSum">Order summary</h2>
+        <div id="sumLines"></div>
+        <div class="sum" id="sumTotals"></div>
+        <a class="link" href="index.html#shop" id="editCart" style="font-size:var(--text-sm)">Add more toys</a>
+      </section>
+    </aside>
+  </div>
+
+  <div id="doneArea" class="done" hidden>
+    <span class="badge" style="position:static;justify-self:start;background:var(--color-ok)">Payment confirmed</span>
+    <h1>Thank you, <span id="doneName"></span>. Your order is confirmed.</h1>
+    <div class="done__code"><span class="muted">Your order code</span><b id="doneCode"></b><span class="muted" style="font-size:var(--text-sm)">Keep it to track your order or write a review.</span></div>
+    <div class="panel"><div id="doneLines"></div><div class="sum" id="doneTotals"></div></div>
+    <p id="doneMsg" class="muted"></p>
+    <div style="display:flex;gap:var(--space-sm);flex-wrap:wrap"><a class="btn" id="doneTrack" href="track.html">Track my order</a><a class="btn btn--ghost" href="index.html">Back to the shop</a></div>
+  </div>
 </main>
-
-<div id="chrome-footer"></div>
+<div class="checking" id="checking" hidden role="alertdialog" aria-live="assertive" aria-label="Checking your payment"><div class="checking__box"><span class="spin"></span><b>Our AI is checking your payment…</b><span class="muted">This takes a few seconds. Please keep this page open.</span></div></div>
+<footer id="foot"></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="shop.js"></script>
+<script src="store.js"></script>
 <script>
-(function(){
+(function () {
   "use strict";
-  if(DC.EVENT){ location.replace("index.html#event"); return; }
-  DC.mountChrome();
-  DC.logView();
-  var $ = function(id){ return document.getElementById(id); };
-  var blocks = {}, haveBlocks = false, promo = null; // promo = {code, discount_fils, label}
-  var COUNTRIES = [["Afghanistan","+93"],["Albania","+355"],["Algeria","+213"],["Andorra","+376"],["Angola","+244"],["Argentina","+54"],["Armenia","+374"],["Australia","+61"],["Austria","+43"],["Azerbaijan","+994"],["Bahamas","+1"],["Bahrain","+973"],["Bangladesh","+880"],["Barbados","+1"],["Belarus","+375"],["Belgium","+32"],["Belize","+501"],["Benin","+229"],["Bhutan","+975"],["Bolivia","+591"],["Bosnia and Herzegovina","+387"],["Botswana","+267"],["Brazil","+55"],["Brunei","+673"],["Bulgaria","+359"],["Burkina Faso","+226"],["Burundi","+257"],["Cambodia","+855"],["Cameroon","+237"],["Canada","+1"],["Cape Verde","+238"],["Central African Republic","+236"],["Chad","+235"],["Chile","+56"],["China","+86"],["Colombia","+57"],["Comoros","+269"],["Congo (DRC)","+243"],["Congo (Republic)","+242"],["Costa Rica","+506"],["Croatia","+385"],["Cuba","+53"],["Cyprus","+357"],["Czechia","+420"],["Denmark","+45"],["Djibouti","+253"],["Dominican Republic","+1"],["Ecuador","+593"],["Egypt","+20"],["El Salvador","+503"],["Equatorial Guinea","+240"],["Eritrea","+291"],["Estonia","+372"],["Eswatini","+268"],["Ethiopia","+251"],["Fiji","+679"],["Finland","+358"],["France","+33"],["Gabon","+241"],["Gambia","+220"],["Georgia","+995"],["Germany","+49"],["Ghana","+233"],["Greece","+30"],["Guatemala","+502"],["Guinea","+224"],["Guinea-Bissau","+245"],["Guyana","+592"],["Haiti","+509"],["Honduras","+504"],["Hong Kong","+852"],["Hungary","+36"],["Iceland","+354"],["India","+91"],["Indonesia","+62"],["Iran","+98"],["Iraq","+964"],["Ireland","+353"],["Israel","+972"],["Italy","+39"],["Ivory Coast","+225"],["Jamaica","+1"],["Japan","+81"],["Jordan","+962"],["Kazakhstan","+7"],["Kenya","+254"],["Kuwait","+965"],["Kyrgyzstan","+996"],["Laos","+856"],["Latvia","+371"],["Lebanon","+961"],["Lesotho","+266"],["Liberia","+231"],["Libya","+218"],["Liechtenstein","+423"],["Lithuania","+370"],["Luxembourg","+352"],["Macau","+853"],["Madagascar","+261"],["Malawi","+265"],["Malaysia","+60"],["Maldives","+960"],["Mali","+223"],["Malta","+356"],["Mauritania","+222"],["Mauritius","+230"],["Mexico","+52"],["Moldova","+373"],["Monaco","+377"],["Mongolia","+976"],["Montenegro","+382"],["Morocco","+212"],["Mozambique","+258"],["Myanmar","+95"],["Namibia","+264"],["Nepal","+977"],["Netherlands","+31"],["New Zealand","+64"],["Nicaragua","+505"],["Niger","+227"],["Nigeria","+234"],["North Korea","+850"],["North Macedonia","+389"],["Norway","+47"],["Oman","+968"],["Pakistan","+92"],["Palestine","+970"],["Panama","+507"],["Papua New Guinea","+675"],["Paraguay","+595"],["Peru","+51"],["Philippines","+63"],["Poland","+48"],["Portugal","+351"],["Puerto Rico","+1"],["Qatar","+974"],["Romania","+40"],["Russia","+7"],["Rwanda","+250"],["Saudi Arabia","+966"],["Senegal","+221"],["Serbia","+381"],["Seychelles","+248"],["Sierra Leone","+232"],["Singapore","+65"],["Slovakia","+421"],["Slovenia","+386"],["Somalia","+252"],["South Africa","+27"],["South Korea","+82"],["South Sudan","+211"],["Spain","+34"],["Sri Lanka","+94"],["Sudan","+249"],["Suriname","+597"],["Sweden","+46"],["Switzerland","+41"],["Syria","+963"],["Taiwan","+886"],["Tajikistan","+992"],["Tanzania","+255"],["Thailand","+66"],["Togo","+228"],["Trinidad and Tobago","+1"],["Tunisia","+216"],["Turkey","+90"],["Turkmenistan","+993"],["Uganda","+256"],["Ukraine","+380"],["United Arab Emirates","+971"],["United Kingdom","+44"],["United States","+1"],["Uruguay","+598"],["Uzbekistan","+998"],["Venezuela","+58"],["Vietnam","+84"],["Yemen","+967"],["Zambia","+260"],["Zimbabwe","+263"]];
-  $("fCC").innerHTML = COUNTRIES.map(function(c){ return '<option value="'+c[1]+'"'+(c[0]==="Bahrain"?' selected':'')+'>'+DC.esc(c[0])+' ('+c[1]+')</option>'; }).join("");
-  function syncType(){ var t = $("fType").value, apt = t === "Apartment"; $("numLabel").textContent = apt ? "Building number" : t + " number"; $("aptRow").hidden = !apt; $("fFlat").required = apt; }
-  $("fType").addEventListener("change", syncType); syncType();
+  var $ = function (id) { return document.getElementById(id); }, esc = DC.esc, bd = DC.bd;
+  var HOLD = "dc_hold2", ME = "dc_me2";
+  var promo = null, hold = null, shot = null, busy = false, timer = null;
+  DC.boot("checkout"); DC.track("checkout");
 
-  function blockNum(){ var n = parseInt($("fBlock").value.replace(/[^0-9]/g, ""), 10); return isNaN(n) ? null : n; }
-  function fee(){ if(!haveBlocks) return 0; var b = blockNum(); return b != null && blocks[b] != null ? blocks[b] : null; }
+  /* ---------- saved details ---------- */
+  var F = ["fName", "fCC", "fPhone", "fBlock", "fRoad", "fHouse", "fFlat", "fArea", "fNote"];
+  try { var me = JSON.parse(localStorage.getItem(ME) || "{}"); F.forEach(function (k) { if (me[k]) $(k).value = me[k]; }); } catch (e) {}
+  function saveMe() { var m = {}; F.forEach(function (k) { m[k] = $(k).value; }); try { localStorage.setItem(ME, JSON.stringify(m)); } catch (e) {} }
+  F.forEach(function (k) { $(k).addEventListener("input", saveMe); });
 
-  function renderSummary(){
-    var lines = DC.cartLines(), sub = DC.cartSubtotal();
-    $("sumItems").innerHTML = lines.map(function(l){
-      return '<li><span>'+l.qty+' × '+DC.esc(l.p.name)+(l.pre?' <span class="pre-tag">'+l.pre+' from abroad</span>':'')+'</span><span class="price">'+DC.money(l.total)+'</span></li>';
-    }).join("");
-    var pre = lines.filter(function(l){ return l.pre > 0; });
-    $("sumPre").hidden = !pre.length;
-    if(pre.length) $("sumPre").textContent = pre.map(function(l){ return l.p.name; }).join(", ") + (pre.length > 1 ? " are" : " is") + " not available in Bahrain. " + (pre.length > 1 ? "They are" : "It is") + " shipped from abroad, which delays delivery by " + DC.PREORDER_DAYS + " days.";
-    var disc = promo ? Math.min(promo.discount_fils, sub) : 0, f = fee();
-    $("sumSub").textContent = DC.money(sub);
-    $("discRow").hidden = !promo; if(promo){ $("discCode").textContent = "(" + promo.code + ")"; $("sumDisc").textContent = "−" + DC.money(disc); }
-    $("sumFee").textContent = !haveBlocks ? "Confirmed by phone" : f == null ? "Enter your block" : DC.money(f);
-    $("sumTotal").textContent = DC.money(sub - disc + (f || 0));
+  /* ---------- money ---------- */
+  function lines() { return DC.cart.lines(); }
+  function goods() { return DC.cart.subtotal(); }
+  function giftVal() { return promo ? (promo.gifts || []).reduce(function (a, g) { return a + g.price_fils * g.qty; }, 0) : 0; }
+  function cashOff() { return promo ? Math.max(0, (promo.discount_fils || 0) - giftVal()) : 0; }
+  function block() { var n = parseInt(($("fBlock").value || "").replace(/[^0-9]/g, ""), 10); return n >= 1 && n <= 9999 ? n : null; }
+  function fee() {   // same rule as the database (po_delivery_fee)
+    var s = DC.store, b = block(); if (!s || b == null) return undefined;
+    var bl = (s.blocks || {})[String(b)];
+    if (bl === -1) return null;
+    if (s.free_delivery_over_fils && goods() - cashOff() >= s.free_delivery_over_fils) return 0;
+    if (bl != null) return bl;
+    return s.delivery_default_fils == null ? null : s.delivery_default_fils;
   }
-  function showState(){
-    var n = DC.cartLines().length;
-    $("emptyView").hidden = n > 0 || !$("doneView").hidden;
-    $("formView").hidden = n === 0 || !$("doneView").hidden;
-    if(n){ if(promo) applyPromo(promo.code, true); else renderSummary(); }
-  }
+  function total() { var f = fee(); return goods() - cashOff() + (f > 0 ? f : 0); }
 
-  function blockMsg(){
-    if(!haveBlocks){ $("blockInfo").textContent = "We confirm your delivery fee by phone."; return; }
-    var b = blockNum(), f = fee();
-    $("blockInfo").textContent = b == null ? "Your delivery fee depends on your block." : f == null ? "We do not have a delivery price for block " + b + " yet. Please email " + DC.EMAIL + "." : "Delivery to block " + b + ": " + DC.money(f);
+  function drawFee() {
+    var f = fee(), n = $("feeNote"), s = DC.store || {};
+    n.className = "fee-note";
+    if (f === undefined) n.textContent = "Type your block number to see the delivery fee.";
+    else if (f === null) { n.className += " is-bad"; n.textContent = "Sorry, we don't deliver to block " + block() + " yet. Message us on Instagram and we'll try to help."; }
+    else { n.className += " is-ok"; n.textContent = f === 0 ? "Free delivery to block " + block() + "." : "Delivery to block " + block() + ": " + bd(f) + " · arrives in " + (s.delivery_days || "1 to 2 days") + "."; }
   }
-  $("fBlock").addEventListener("input", function(){ blockMsg(); renderSummary(); });
+  function lineHtml(name, qty, price, img, free) {
+    return '<div style="display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:var(--rule)">' +
+      '<img src="' + esc(img || "") + '" alt="" style="width:48px;height:48px;object-fit:contain;background:var(--color-card);border:var(--rule);border-radius:var(--radius-sm);padding:3px">' +
+      '<span style="font-size:var(--text-sm)"><b style="font-weight:600">' + esc(name) + '</b><br><span class="muted">Qty ' + qty + "</span></span><span class=\"price\" style=\"font-size:var(--text-sm)\">" + (free ? "Free" : bd(price * qty)) + "</span></div>";
+  }
+  function drawSum() {
+    var ls = hold ? hold.items.filter(function (l) { return !l.free; }).map(function (l) { var p = DC.byId(l.id) || {}; return { p: { name: l.name, image: p.image, price_fils: l.price_fils }, qty: l.qty }; }) : lines();
+    var gifts = hold ? hold.items.filter(function (l) { return l.free; }) : promo ? promo.gifts || [] : [];
+    $("sumLines").innerHTML = ls.length ? ls.map(function (l) { return lineHtml(l.p.name, l.qty, l.p.price_fils, l.p.image); }).join("") +
+      gifts.map(function (g) { var p = DC.byId(g.id) || {}; return lineHtml(g.name + " (gift)", g.qty, g.price_fils, p.image, true); }).join("") :
+      '<div class="empty" style="padding:var(--space-lg)">Your cart is empty. <a class="link" href="index.html#shop">Go shopping</a></div>';
+    var f = hold ? hold.delivery_fils : fee(), off = hold ? Math.max(0, hold.discount_fils - hold.items.filter(function (l) { return l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0)) : cashOff();
+    var items = hold ? hold.items.filter(function (l) { return !l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0) : goods();
+    $("sumTotals").innerHTML = ls.length ? '<div><span>Items</span><span>' + bd(items) + "</span></div>" +
+      (off ? '<div class="sum__save"><span>Promo ' + esc(hold ? hold.promo || "" : promo.code) + "</span><span>−" + bd(off) + "</span></div>" : "") +
+      "<div><span>Delivery</span><span>" + (f === undefined ? "Enter your block" : f === null ? "Not available" : f === 0 ? "Free" : bd(f)) + "</span></div>" +
+      '<div class="sum__total"><span>Total</span><span>' + bd(hold ? hold.amount_fils : total()) + "</span></div>" : "";
+    $("editCart").hidden = !!hold;
+  }
+  function redraw() { drawFee(); drawSum(); }
+  $("fBlock").addEventListener("input", redraw);
+  DC.onStore(function (s) {
+    $("holdMin").textContent = s.hold_minutes || 30;
+    $("closedNote").hidden = !!s.orders_open; $("startPay").disabled = !s.orders_open;
+    redraw();
+  });
+  DC.cart.onChange(function () { if (promo && !hold) checkPromo(promo.code, true); redraw(); });
 
-  function applyPromo(code, silent){
-    code = (code || "").trim().toUpperCase();
-    if(!code){ promo = null; $("promoMsg").textContent = ""; renderSummary(); return; }
-    if(!DC.sb){ $("promoMsg").textContent = "Promo codes are not available right now."; return; }
-    DC.sb.rpc("check_promo", { p_code: code, p_subtotal: DC.cartSubtotal() }).then(function(r){
-      var d = r.data;
-      if(r.error || !d || !d.valid){ promo = null; if(!silent || true) $("promoMsg").textContent = (d && d.message) || "This promo code is not valid."; $("promoMsg").style.color = "var(--color-pink)"; }
-      else { promo = { code: d.code, discount_fils: d.discount_fils, label: d.label }; $("promoMsg").style.color = "inherit"; $("promoMsg").textContent = "Code " + d.code + " applied: " + d.label + "."; }
-      renderSummary();
+  /* ---------- promo ---------- */
+  function phone() { var p = $("fPhone").value.replace(/[^0-9]/g, ""); return p ? $("fCC").value + p : ""; }
+  function checkPromo(code, quiet) {
+    code = String(code || "").trim().toUpperCase(); if (!code) return;
+    $("promoErr").textContent = ""; $("promoBtn").disabled = true;
+    DC.sb.rpc("po_check_promo", { p_code: code, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_type: "customer", p_phone: phone() || null }).then(function (r) {
+      $("promoBtn").disabled = false; var d = r.data;
+      if (r.error || !d || !d.ok) { promo = null; if (!quiet) $("promoErr").textContent = (d && d.message) || "This code does not work."; showPromo(); redraw(); return; }
+      promo = { code: code, label: d.label, discount_fils: d.discount_fils || 0, gifts: d.gifts || [], note: d.note, letter: d.letter };
+      showPromo(); redraw(); if (!quiet) DC.toast("Promo code applied");
     });
   }
-  $("promoBtn").addEventListener("click", function(){ applyPromo($("promoIn").value, false); });
-  $("promoIn").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); applyPromo($("promoIn").value, false); } });
+  function showPromo() {
+    $("promoForm").hidden = !!promo; $("promoOn").hidden = !promo;
+    $("promoText").innerHTML = promo ? "<b>" + esc(promo.code) + "</b> · " + esc(promo.label || "") : "";
+    $("promoNote").hidden = !(promo && promo.note); $("promoNote").textContent = promo && promo.note || "";
+    $("letterBox").hidden = !(promo && promo.letter); $("letterText").textContent = promo && promo.letter || "";
+  }
+  $("promoBtn").addEventListener("click", function () { checkPromo($("promoIn").value); });
+  $("promoIn").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); checkPromo(this.value); } });
+  $("promoRm").addEventListener("click", function () { promo = null; $("promoIn").value = ""; showPromo(); redraw(); });
 
-  DC.loadProducts().then(function(){
-    return DC.sb ? DC.sb.from("delivery_blocks").select("block,fee_fils").eq("active", true).limit(2000).then(function(r){
-      (r.data || []).forEach(function(x){ blocks[x.block] = x.fee_fils; }); haveBlocks = Object.keys(blocks).length > 0;
-    }, function(){}) : null;
-  }).then(function(){ blockMsg(); showState(); DC.onCart(showState); });
+  /* ---------- validate ---------- */
+  function invalid(id, msg) { $(id).setAttribute("aria-invalid", "true"); $(id).focus(); $("err").textContent = msg; return false; }
+  function valid() {
+    F.forEach(function (k) { $(k).removeAttribute("aria-invalid"); }); $("err").textContent = "";
+    if (!lines().length) { $("err").textContent = "Your cart is empty."; return false; }
+    if ($("fName").value.trim().split(/\s+/).length < 2) return invalid("fName", "Please enter your first and last name.");
+    if ($("fPhone").value.replace(/[^0-9]/g, "").length < 8) return invalid("fPhone", "Please enter your phone number (8 digits).");
+    if (block() == null) return invalid("fBlock", "Please enter your block number.");
+    if (!$("fRoad").value.trim()) return invalid("fRoad", "Please enter your road number.");
+    if (!$("fHouse").value.trim()) return invalid("fHouse", "Please enter your house or building number.");
+    if (fee() === null) return invalid("fBlock", "Sorry, we don't deliver to block " + block() + " yet.");
+    return true;
+  }
+  function errText(e) { var m = (e && e.message) || ""; return /fetch|network|Failed/i.test(m) || !m ? "We couldn't reach the shop. Check your internet and try again." : m; }
 
-  $("orderForm").addEventListener("submit", function(e){
-    e.preventDefault();
-    var err = $("formErr"); err.textContent = "";
-    var name = $("fName").value.trim(), email = $("fEmail").value.trim(), b = blockNum();
-    var local = $("fPhone").value.replace(/[^0-9]/g, ""), cc = $("fCC").value, phone = cc + local;
-    var road = $("fRoad").value.trim(), num = $("fNum").value.trim(), type = $("fType").value, flat = $("fFlat").value.trim(), floor = $("fFloor").value.trim();
-    if(name.length < 2){ err.textContent = "Please enter your full name."; return; }
-    if(local.length < 6 || (cc + local).replace(/[^0-9]/g, "").length < 8){ err.textContent = "Please enter a valid phone number."; return; }
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ err.textContent = "Please enter a valid email address."; return; }
-    if(b == null){ err.textContent = "Please enter your block number."; return; }
-    if(haveBlocks && fee() == null){ err.textContent = "We do not have a delivery price for block " + b + " yet. Please email " + DC.EMAIL + "."; return; }
-    if(!road){ err.textContent = "Please enter your road or street number."; return; }
-    if(!num){ err.textContent = "Please enter your " + (type === "Apartment" ? "building" : type.toLowerCase()) + " number."; return; }
-    if(type === "Apartment" && !flat){ err.textContent = "Please enter your flat number."; return; }
-    if(!$("fTerms").checked){ err.textContent = "Please tick the box to accept the terms and privacy policy."; return; }
-    if(!DC.sb){ err.textContent = "The store is not connected to its database yet, so orders cannot be placed."; return; }
-    var addr = type === "Apartment" ? "Building " + num + ", Flat " + flat + (floor ? ", Floor " + floor : "") + ", Road " + road : type + " " + num + ", Road " + road;
-
-    var items = DC.cartLines().map(function(l){ return { product_id: l.p.id, qty: l.qty }; });
-    var btn = $("placeBtn"); btn.disabled = true; btn.textContent = "Placing order…";
-    var reset = function(){ btn.disabled = false; btn.textContent = "Place order (cash on delivery)"; };
-    DC.sb.rpc("place_order", {
-      p_name: name, p_phone: phone, p_email: email, p_address: addr, p_area: $("fArea").value.trim(),
-      p_block: b, p_notes: $("fNotes").value.trim() || null, p_items: items, p_accepted: true, p_promo: promo ? promo.code : null
-    }).then(function(r){
-      if(r.error){ err.textContent = (r.error.message || "Could not place the order.").replace(/^.*?:\s*/, ""); reset(); return; }
-      var o = r.data;
-      try { localStorage.setItem("dc_last_code", o.code); var all = JSON.parse(localStorage.getItem("dc_codes") || "[]"); all.unshift(o.code); localStorage.setItem("dc_codes", JSON.stringify(all.slice(0, 10))); } catch(x){}
-      DC.clearCart();
-      $("doneCode").textContent = o.code;
-      $("trackLink").href = "track.html?code=" + encodeURIComponent(o.code);
-      $("doneTotal").textContent = DC.money(o.total_fils);
-      if(o.has_preorder){ $("donePre").hidden = false; $("donePre").textContent = "Some items in your order are not available in Bahrain. They are shipped from abroad, which delays delivery by " + DC.PREORDER_DAYS + " days."; }
-      $("doneView").hidden = false; $("formView").hidden = true; $("emptyView").hidden = true;
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }, function(){ err.textContent = "Could not reach the server. Please try again."; reset(); });
+  /* ---------- 1. save the order ---------- */
+  $("startPay").addEventListener("click", function () {
+    if (busy || !valid()) return;
+    busy = true; var b = this; b.dataset.state = "loading"; b.innerHTML = '<span class="spin"></span> Saving your order…';
+    DC.sb.rpc("po_place_order", { p_name: $("fName").value.trim(), p_phone: phone(), p_area: $("fArea").value, p_block: block(), p_road: $("fRoad").value, p_house: $("fHouse").value,
+      p_flat: $("fFlat").value, p_note: $("fNote").value, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null }).then(function (r) {
+      busy = false; delete b.dataset.state; b.textContent = "Continue to payment";
+      if (r.error) { $("err").textContent = errText(r.error); return; }
+      var d = r.data, o = { code: d.code, token: d.claim_token, amount_fils: d.amount_fils, discount_fils: d.discount_fils || 0, delivery_fils: d.delivery_fils, promo: d.promo_code, items: d.items, hold_expires_at: d.hold_expires_at, name: $("fName").value.trim(), phone: phone() };
+      if (d.free) { DC.cart.clear(); return done(o); }
+      try { localStorage.setItem(HOLD, JSON.stringify(o)); } catch (e) {}
+      enterPaying(o);
+    }, function (e) { busy = false; delete b.dataset.state; b.textContent = "Continue to payment"; $("err").textContent = errText(e); });
   });
 
-  $("copyCode").addEventListener("click", function(){
-    var c = $("doneCode").textContent;
-    (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(function(){ $("copyCode").textContent = "Copied ✓"; }, function(){
-      var r = document.createRange(); r.selectNode($("doneCode")); getSelection().removeAllRanges(); getSelection().addRange(r);
+  /* ---------- 2. pay ---------- */
+  function lock(on) { ["pContact", "pAddr"].forEach(function (id) { $(id).classList.toggle("is-locked", on); }); }
+  function enterPaying(o) {
+    hold = o; lock(true); $("beforePay").hidden = true; $("paying").hidden = false;
+    $("holdCode").textContent = o.code; $("payAmt").textContent = bd(o.amount_fils);
+    var s = DC.store || {}; $("ibanTx").textContent = String(s.iban || "").replace(/(.{4})/g, "$1 ").trim(); $("accName").textContent = s.account_name ? "IBAN · " + s.account_name : "IBAN";
+    drawSum(); tick(); clearInterval(timer); timer = setInterval(tick, 1000);
+    $("pPay").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function tick() {
+    if (!hold) return; var left = Math.floor((new Date(hold.hold_expires_at).getTime() - Date.now()) / 1000);
+    if (left <= 0) return leavePaying("Time ran out before the payment was checked. If you haven't paid, you can try again. If you already paid, message us on Instagram with code " + hold.code + ".");
+    $("holdTimer").textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  }
+  function leavePaying(msg) {
+    clearInterval(timer); try { localStorage.removeItem(HOLD); } catch (e) {}
+    hold = null; shot = null; lock(false); $("beforePay").hidden = false; $("paying").hidden = true; resetShot(); $("checkRes").innerHTML = "";
+    $("err").textContent = msg || ""; redraw();
+  }
+  $("copyIban").addEventListener("click", function () {
+    var t = String((DC.store || {}).iban || "").replace(/\s+/g, "");
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { DC.toast("IBAN copied"); }, function () { DC.toast("Press and hold the IBAN to copy it"); });
+  });
+  function resetShot() { $("shot").value = ""; $("shotImg").hidden = true; $("dropText").hidden = false; $("checkBtn").disabled = true; shot = null; }
+  function readShot(f) {
+    resetShot(); $("checkRes").innerHTML = "";
+    if (!f) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { $("checkRes").innerHTML = '<div class="result result--bad">Please choose a PNG or JPG screenshot.</div>'; return; }
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      var data = c.toDataURL("image/jpeg", 0.9); shot = { media_type: "image/jpeg", base64: data.split(",")[1] };
+      $("shotImg").src = data; $("shotImg").hidden = false; $("dropText").hidden = true; $("checkBtn").disabled = !hold;
+    };
+    img.onerror = function () { $("checkRes").innerHTML = '<div class="result result--bad">We couldn\'t open that image. Try another screenshot.</div>'; };
+    img.src = url;
+  }
+  $("shot").addEventListener("change", function () { readShot(this.files[0]); });
+  ["dragover", "dragenter"].forEach(function (ev) { $("drop").addEventListener(ev, function (e) { e.preventDefault(); this.classList.add("is-over"); }); });
+  ["dragleave", "drop"].forEach(function (ev) { $("drop").addEventListener(ev, function () { this.classList.remove("is-over"); }); });
+  $("drop").addEventListener("drop", function (e) { e.preventDefault(); readShot(e.dataTransfer.files[0]); });
+
+  $("checkBtn").addEventListener("click", function () {
+    if (!hold || !shot || busy) return;
+    busy = true; $("checkBtn").disabled = true; $("checking").hidden = false; $("checkRes").innerHTML = "";
+    var end = function () { busy = false; $("checking").hidden = true; };
+    DC.sb.functions.invoke("verify-payments", { body: { kind: "preorder", code: hold.code, token: hold.token, image_base64: shot.base64, media_type: shot.media_type } }).then(function (r) {
+      end(); var d = r.data;
+      if (r.error || !d) { $("checkRes").innerHTML = '<div class="result result--bad">We couldn\'t reach the payment checker. Check your internet and press the button again.</div>'; $("checkBtn").disabled = false; return; }
+      if (d.ok) { var o = hold; clearInterval(timer); try { localStorage.removeItem(HOLD); } catch (e) {} DC.cart.clear(); DC.track("order"); return done(o); }
+      if (d.error === "rejected") {
+        $("checkRes").innerHTML = '<div class="result result--bad"><b>We couldn\'t confirm this payment.</b><ul>' + (d.reasons || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" +
+          (d.attempts_left != null ? "<p style=\"margin-top:6px\">" + (d.attempts_left > 0 ? d.attempts_left + " more " + (d.attempts_left === 1 ? "try" : "tries") + " left." : "No tries left. Message us on Instagram with your screenshot and code " + esc(hold.code) + ".") + "</p>" : "") + "</div>";
+        resetShot(); return;
+      }
+      if (d.error === "not_pending") return leavePaying(d.message);
+      $("checkRes").innerHTML = '<div class="result result--bad">' + esc(d.message || "Something went wrong. Please try again.") + "</div>"; $("checkBtn").disabled = false;
+    }, function () { end(); $("checkRes").innerHTML = '<div class="result result--bad">We couldn\'t reach the payment checker. Check your internet and try again.</div>'; $("checkBtn").disabled = false; });
+  });
+
+  $("cancelBtn").addEventListener("click", function () {
+    if (!hold || busy) return;
+    if (!confirm("Cancel order " + hold.code + "?\n\nOnly cancel if you have NOT sent the money. Your cart stays as it is.")) return;
+    var b = this; b.disabled = true;
+    DC.sb.rpc("po_cancel_order", { p_code: hold.code, p_token: hold.token }).then(function (r) {
+      b.disabled = false; var d = r.data;
+      if (r.error || !d) { $("checkRes").innerHTML = '<div class="result result--bad">Couldn\'t cancel. Check your internet and try again.</div>'; return; }
+      if (!d.ok) { $("checkRes").innerHTML = '<div class="result result--bad">' + esc(d.message) + "</div>"; return; }
+      leavePaying(""); DC.toast("Order cancelled");
     });
   });
+
+  /* ---------- 3. done ---------- */
+  function done(o) {
+    hold = null; lock(false); $("coArea").hidden = true; $("doneArea").hidden = false; window.scrollTo(0, 0);
+    $("doneName").textContent = (o.name || "").split(" ")[0] || "friend"; $("doneCode").textContent = o.code;
+    $("doneTrack").href = "track.html?code=" + encodeURIComponent(o.code);
+    $("doneLines").innerHTML = (o.items || []).map(function (l) { var p = DC.byId(l.id) || {}; return lineHtml(l.name + (l.free ? " (gift)" : ""), l.qty, l.price_fils, p.image, l.free); }).join("");
+    var giftv = (o.items || []).filter(function (l) { return l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0), off = Math.max(0, (o.discount_fils || 0) - giftv);
+    $("doneTotals").innerHTML = (off ? '<div class="sum__save"><span>Promo</span><span>−' + bd(off) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" +
+      '<div class="sum__total"><span>Paid</span><span>' + bd(o.amount_fils) + "</span></div>";
+    $("doneMsg").textContent = ((DC.store || {}).delivery_text || "We'll message you before we deliver.");
+  }
+
+  /* ---------- come back to an order that was waiting for payment ---------- */
+  try {
+    var saved = JSON.parse(localStorage.getItem(HOLD) || "null");
+    if (saved && saved.code) {
+      DC.sb.rpc("po_my_order", { p_code: saved.code, p_token: saved.token }).then(function (r) {
+        var d = r.data; if (!d) { localStorage.removeItem(HOLD); return; }
+        if (d.paid) { localStorage.removeItem(HOLD); DC.cart.clear(); done(saved); return; }
+        if (d.status === "pending_payment" && new Date(d.hold_expires_at) > new Date()) { saved.hold_expires_at = d.hold_expires_at; DC.fresh.then(function () { enterPaying(saved); }); }
+        else localStorage.removeItem(HOLD);
+      });
+    }
+  } catch (e) {}
+  redraw();
 })();
 </script>
 </body>

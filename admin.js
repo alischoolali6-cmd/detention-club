@@ -1,267 +1,584 @@
-/* Detention Club admin: login, orders, stock & products, reviews, visitors. (Money, restock, promo, delivery, cleanup live in admin-money.js and admin-more.js.) */
+/* Detention Club admin */
 (function () {
   "use strict";
   var cfg = window.DC_CONFIG || {};
-  var E = window.DCEmails;
-  var $ = function (id) { return document.getElementById(id); };
-  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (m) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]; }); }
-  function bd(f) { return (Number(f) / 1000).toFixed(3) + " BD"; }
-  function money(f) { f = Number(f) || 0; return f >= 1000 ? bd(f) : f + " fils"; }
-  function fmt(d) { return new Date(d).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); }
-  function dayKey(d) { return new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Bahrain" }); }
-  var toastT;
-  function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 2600); }
-
-  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) { $("lErr").textContent = "The admin is not connected to Supabase yet (config.js is empty)."; return; }
   var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function bd(f) { return (Number(f || 0) / 1000).toFixed(3) + " BD"; }
+  function bdShort(f) { var v = Number(f || 0) / 1000; return (v >= 100 ? v.toFixed(0) : v % 1 ? v.toFixed(3).replace(/0+$/, "") : v.toFixed(0)) + " BD"; }
+  function toast(m) { var t = $("toast"); t.textContent = m; t.classList.add("is-on"); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove("is-on"); }, 2600); }
+  function when(t) { return t ? new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bahrain" }) : ""; }
+  var H3 = 3 * 3600e3;   // Bahrain is UTC+3 all year
+  function dayKey(t) { return new Date(new Date(t).getTime() + H3).toISOString().slice(0, 10); }
+  function hourOf(t) { return new Date(new Date(t).getTime() + H3).getUTCHours(); }
+  function todayKey() { return dayKey(Date.now()); }
+  function dayLabel(k) { var d = new Date(k + "T00:00:00Z"); return d.getUTCDate() + " " + d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" }); }
+  function pct(a, b) { return b ? Math.round(a / b * 100) + "%" : "–"; }
+  function last8(p) { return String(p || "").replace(/[^0-9]/g, "").slice(-8); }
+  function wa(phone, text) { var d = String(phone || "").replace(/[^0-9]/g, ""); if (d.length === 8) d = "973" + d; return "https://wa.me/" + d + (text ? "?text=" + encodeURIComponent(text) : ""); }
+  function got(o) { return o.paid ? (o.paid_fils || o.amount_fils || 0) : 0; }
+  function done(r, msg, then) { if (r.error) { toast(r.error.message); return false; } toast(msg); if (then) then(); return true; }
 
-  var orders = [], products = [], filter = "active", q = "", openIds = {}, confirmCancel = null;
-  var A = window.DCAdmin = {
-    sb: sb, $: $, esc: esc, bd: bd, fmt: fmt, dayKey: dayKey, toast: toast, hooks: [], loaders: [], data: { adjustments: [], promos: [], blocks: [] },
-    orders: function () { return orders; }, products: function () { return products; },
-    reload: function () { loadAll(); },
-    showTab: function (name) { var b = document.querySelector('#mainTabs [data-tab="' + name + '"]'); if (b) b.click(); },
-    extraLoad: function () { return Promise.all(A.loaders.map(function (f) { return f(); })).then(fire); }
-  };
-  function fire() { A.hooks.forEach(function (f) { f(); }); }
+  var S = {}, items = [], rows = [], ev = [], blocks = [], reviews = [], chats = [], attempts = [], promos = [];
+  var range = 30, view = "overview", oSt = "todo";
 
-  var STATUS = { received: "New", preparing: "Confirmed", ready: "Confirmed for delivery", out_for_delivery: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled" };
-  var NEXT = { received: ["preparing", "Confirm order"], preparing: ["ready", "Confirm for delivery"], ready: ["out_for_delivery", "Mark out for delivery"], out_for_delivery: ["delivered", "Mark delivered"] };
-  var CATS = { squish: "Squishies", fun: "Fun Stuff" };
-  A.CATS = CATS;
-  var FILTERS = [["active", "Active"], ["received", "New"], ["pre", "Pre-orders"], ["preparing", "Confirmed"], ["ready", "For delivery"], ["out_for_delivery", "Out for delivery"], ["delivered", "Delivered"], ["cancelled", "Cancelled"], ["all", "All"]];
-  var TABS = ["orders", "money", "restock", "stock", "promos", "zones", "reviews", "visitors", "data"];
-
-  /* ---------- login ---------- */
-  sb.auth.getSession().then(function (r) { if (r.data.session) enter(); });
+  /* ---------- sign in ---------- */
   $("loginForm").addEventListener("submit", function (e) {
-    e.preventDefault(); $("lErr").textContent = "";
-    var u = $("lEmail").value.trim();
+    e.preventDefault(); $("lErr").textContent = ""; $("lBtn").disabled = true;
+    var u = $("lUser").value.trim();
     sb.auth.signInWithPassword({ email: u.indexOf("@") > -1 ? u : u.toLowerCase() + "@detentionclub.app", password: $("lPass").value }).then(function (r) {
+      $("lBtn").disabled = false;
       if (r.error) { $("lErr").textContent = "Wrong username or password."; return; }
-      enter();
+      enter(r.data.session);
     });
   });
-  $("logoutBtn").addEventListener("click", function () { sb.auth.signOut().then(function () { location.reload(); }); });
-  $("refreshBtn").addEventListener("click", function () { loadAll(true); });
-
-  function enter() {
+  sb.auth.getSession().then(function (r) { if (r.data.session) enter(r.data.session); });
+  $("logout").addEventListener("click", function () { sb.auth.signOut().then(function () { location.reload(); }); });
+  function enter(s) {
     $("loginView").hidden = true; $("app").hidden = false;
-    $("npCat").innerHTML = Object.keys(CATS).map(function (k) { return '<option value="' + k + '">' + CATS[k] + '</option>'; }).join("");
-    $("orderFilters").innerHTML = FILTERS.map(function (f) { return '<button class="tab" data-f="' + f[0] + '" aria-pressed="' + (f[0] === filter) + '">' + f[1] + '</button>'; }).join("");
+    $("who").textContent = "Signed in as " + String(s.user.email || "").split("@")[0];
+    var h = location.hash.slice(1); if (h && document.querySelector('[data-view="' + h + '"]')) go(h);
     loadAll();
-    setInterval(function () { if (!$("tab-orders").hidden) loadOrders(); }, 30000);
-  }
-  $("mainTabs").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-tab]"); if (!b) return;
-    document.querySelectorAll("#mainTabs .tab").forEach(function (t) { t.setAttribute("aria-pressed", t === b ? "true" : "false"); });
-    TABS.forEach(function (t) { $("tab-" + t).hidden = t !== b.dataset.tab; });
-    if (b.dataset.tab === "visitors") loadViews();
-  });
-  function loadAll(announce) {
-    Promise.all([loadOrders(), loadStock(), loadReviews(), A.extraLoad()]).then(function () { if (announce) toast("Updated"); });
+    setInterval(function () { if (!document.hidden) loadOrders(); }, 30000);
   }
 
-  /* ---------- prompts + email preview ---------- */
-  function showPrompt(t) { $("promptText").value = t; $("promptBox").hidden = false; $("promptBox").scrollIntoView({ block: "nearest" }); }
-  $("p1Btn").addEventListener("click", function () { showPrompt(E.prompt1(orders)); });
-  $("p2Btn").addEventListener("click", function () { showPrompt(E.prompt2(orders)); });
-  $("promptCopy").addEventListener("click", function () { (navigator.clipboard ? navigator.clipboard.writeText($("promptText").value) : Promise.reject()).then(function () { toast("Prompt copied"); }, function () { $("promptText").select(); toast("Press Cmd+C to copy"); }); });
-  $("previewBtn").addEventListener("click", function () {
-    $("previewBox").hidden = !$("previewBox").hidden;
-    var s = E.sampleOrder(), p = E.samplePre();
-    $("previewConfirm").textContent = "Subject: " + E.subject(s, "confirm") + "\n\n" + E.text(s, "confirm");
-    $("previewPre").textContent = "Subject: " + E.subject(p, "preorder") + "\n\n" + E.text(p, "preorder");
-    $("previewDelivery").textContent = "Subject: " + E.subject(s, "delivery") + "\n\n" + E.text(s, "delivery");
-  });
+  /* ---------- navigation ---------- */
+  function go(v) {
+    view = v; history.replaceState(null, "", "#" + v);
+    document.querySelectorAll("[data-view]").forEach(function (s) { s.hidden = s.dataset.view !== v; });
+    document.querySelectorAll("#nav .side__a").forEach(function (b) { if (b.dataset.v === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    draw(); window.scrollTo(0, 0);
+  }
+  $("nav").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) go(b.dataset.v); });
+  document.addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+  function setRange(d) {
+    range = d;
+    document.querySelectorAll("#range button, #range2 button").forEach(function (b) { b.setAttribute("aria-pressed", String(+b.dataset.d === d)); });
+    draw();
+  }
+  ["range", "range2"].forEach(function (id) { $(id).addEventListener("click", function (e) { var b = e.target.closest("[data-d]"); if (b) setRange(+b.dataset.d); }); });
 
-  /* ---------- orders ---------- */
+  /* ---------- data ---------- */
+  function all(make, cap) {   // read past the 1000-row limit
+    var out = [], size = 1000;
+    function page(from) {
+      return make().range(from, from + size - 1).then(function (r) {
+        if (r.error) { toast(r.error.message); return out; }
+        out = out.concat(r.data || []);
+        return (r.data || []).length === size && out.length < (cap || 50000) ? page(from + size) : out;
+      });
+    }
+    return page(0);
+  }
   function loadOrders() {
-    return sb.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(1000).then(function (r) {
-      if (r.error) { $("orderList").innerHTML = '<p class="err">' + esc(r.error.message) + '</p>'; return; }
-      orders = r.data || []; renderOrders(); fire();
+    sb.rpc("po_expire").then(function () {});
+    return all(function () { return sb.from("po_orders").select("*").order("created_at", { ascending: false }); }, 20000).then(function (d) { rows = d; draw(); });
+  }
+  function loadAll() {
+    var since = new Date(Date.now() - 91 * 864e5).toISOString();
+    Promise.all([
+      sb.from("po_settings").select("*").eq("id", 1).single().then(function (r) { S = r.data || {}; }),
+      sb.from("po_products").select("*").order("sort").order("id").then(function (r) { items = r.data || []; }),
+      sb.from("po_blocks").select("*").order("block").then(function (r) { blocks = r.data || []; }),
+      sb.from("po_reviews").select("*").order("created_at", { ascending: false }).limit(1000).then(function (r) { reviews = r.data || []; }),
+      sb.from("po_promos").select("*").order("created_at", { ascending: false }).then(function (r) { promos = r.data || []; }),
+      sb.from("po_chats").select("*").order("at", { ascending: false }).limit(400).then(function (r) { chats = r.data || []; }),
+      sb.from("po_attempts").select("*, po_orders(name, code, amount_fils)").order("at", { ascending: false }).limit(300).then(function (r) { attempts = r.data || []; }),
+      all(function () { return sb.from("po_events").select("visitor_id,type,product_id,ref,device,q,at").gte("at", since).order("at", { ascending: false }); }, 60000).then(function (d) { ev = d; }),
+      all(function () { return sb.from("po_orders").select("*").order("created_at", { ascending: false }); }, 20000).then(function (d) { rows = d; })
+    ]).then(function () { fillForms(); draw(); });
+  }
+  function pname(id) { var p = items.filter(function (x) { return x.id === +id; })[0]; return p ? p.name : "Item " + id; }
+
+  /* ---------- range helpers ---------- */
+  function keysFor(d) {   // day keys, oldest first
+    var out = [], t = Date.now();
+    for (var i = d - 1; i >= 0; i--) out.push(dayKey(t - i * 864e5));
+    return out;
+  }
+  function inRange(t, d) { return dayKey(t) >= keysFor(d)[0]; }
+  function paidIn(d) { return rows.filter(function (o) { return o.paid && inRange(o.paid_at || o.created_at, d); }); }
+  function evIn(d) { return ev.filter(function (e) { return inRange(e.at, d); }); }
+  function uniq(list) { var u = {}; list.forEach(function (e) { if (e.visitor_id) u[e.visitor_id] = 1; }); return Object.keys(u).length; }
+
+  /* ---------- charts (inline SVG, one series each) ---------- */
+  function niceMax(m) { if (m <= 0) return 4; var p = Math.pow(10, Math.floor(Math.log10(m))), s = [1, 2, 2.5, 5, 10]; for (var i = 0; i < s.length; i++) if (m / (s[i] * p) <= 4) return s[i] * p * 4; return 40 * p; }
+  function frame(el, labels, values, fmt) {
+    var W = 480, Hh = 210, L = 40, R = 8, T = 12, B = 26, max = niceMax(Math.max.apply(null, values.concat([0]))), iw = W - L - R, ih = Hh - T - B;
+    var g = "";
+    for (var k = 0; k <= 4; k++) { var y = T + ih - ih * k / 4; g += '<line class="gl" x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '"/><text class="ax" x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end">' + esc(fmt.axis(max * k / 4)) + "</text>"; }
+    var every = Math.ceil(labels.length / 8);
+    labels.forEach(function (l, i) { if (i % every === 0 || i === labels.length - 1 && labels.length < 9) g += '<text class="ax" x="' + (L + iw * (i + 0.5) / labels.length) + '" y="' + (Hh - 6) + '" text-anchor="middle">' + esc(l) + "</text>"; });
+    return { W: W, H: Hh, L: L, T: T, iw: iw, ih: ih, max: max, grid: g };
+  }
+  function table(labels, values, fmt, head) {
+    return '<details class="tv"><summary>Show as table</summary><table class="tbl-mini"><tr><th>' + esc(head[0]) + "</th><th>" + esc(head[1]) + "</th></tr>" +
+      labels.map(function (l, i) { return "<tr><td>" + esc(l) + "</td><td>" + esc(fmt.tip(values[i])) + "</td></tr>"; }).join("") + "</table></details>";
+  }
+  function tipAt(el, x, y, f, html) { var t = el.querySelector(".tip"); t.hidden = false; t.style.left = (x / f.W * 100) + "%"; t.style.top = (y / f.H * 100) + "%"; t.innerHTML = html; }
+  function barChart(el, labels, values, fmt, head) {
+    var f = frame(el, labels, values, fmt), bw = f.iw / labels.length, gap = Math.min(6, Math.max(2, bw * 0.25)), base = f.T + f.ih, b = "", hit = "";
+    values.forEach(function (v, i) {
+      var h = f.ih * v / f.max, x = f.L + i * bw + gap / 2, w = bw - gap, y = base - h, r = Math.min(4, w / 2, h);
+      if (h > 0) b += '<path class="cbar" data-i="' + i + '" d="M' + x + "," + base + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + base + 'Z"/>';
+      hit += '<rect data-i="' + i + '" x="' + (f.L + i * bw) + '" y="' + f.T + '" width="' + bw + '" height="' + f.ih + '" fill="transparent"/>';
     });
+    el.innerHTML = '<svg viewBox="0 0 ' + f.W + " " + f.H + '" role="img" aria-label="' + esc(head[1] + " by " + head[0]) + '">' + f.grid + b + hit + '</svg><div class="tip" hidden></div>' + table(labels, values, fmt, head);
+    var svg = el.querySelector("svg");
+    svg.addEventListener("mouseover", function (e) {
+      var i = e.target.getAttribute("data-i"); if (i == null) return; i = +i;
+      svg.querySelectorAll(".cbar").forEach(function (p) { p.classList.toggle("is-on", +p.dataset.i === i); });
+      tipAt(el, f.L + (i + 0.5) * bw, base - f.ih * values[i] / f.max, f, esc(labels[i]) + "<br><b>" + esc(fmt.tip(values[i])) + "</b>");
+    });
+    svg.addEventListener("mouseleave", function () { el.querySelector(".tip").hidden = true; svg.querySelectorAll(".cbar").forEach(function (p) { p.classList.remove("is-on"); }); });
   }
-  function isOpen(o) { return o.status !== "delivered" && o.status !== "cancelled"; }
-  function renderStats() {
-    var today = dayKey(new Date()), live = orders.filter(function (o) { return o.status !== "cancelled"; });
-    var tOrders = live.filter(function (o) { return dayKey(o.created_at) === today; });
-    var sum = function (a) { return a.reduce(function (s, o) { return s + o.total_fils; }, 0); };
-    var count = function (st) { return orders.filter(function (o) { return o.status === st; }).length; };
-    var preN = orders.filter(function (o) { return o.has_preorder && isOpen(o); }).length;
-    var cells = [[tOrders.length, "Orders today"], [bd(sum(tOrders)), "Order value today"], [count("received"), "New (to confirm)"], [count("preparing"), "Confirmed (email due)"], [count("ready"), "Confirmed for delivery"], [preN, "Open orders with abroad items"], [live.length, "All orders"], [bd(sum(live)), "All order value"]];
-    $("stats").innerHTML = cells.map(function (c) { return '<div class="stat"><b>' + esc(c[0]) + '</b><span>' + c[1] + '</span></div>'; }).join("");
-    $("newBadge").textContent = count("received") ? "(" + count("received") + " new)" : "";
+  function lineChart(el, labels, values, fmt, head) {
+    var f = frame(el, labels, values, fmt), base = f.T + f.ih, pts = values.map(function (v, i) { return [f.L + f.iw * (i + 0.5) / labels.length, base - f.ih * v / f.max]; });
+    var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); }).join("");
+    var area = d + "L" + pts[pts.length - 1][0] + "," + base + "L" + pts[0][0] + "," + base + "Z";
+    el.innerHTML = '<svg viewBox="0 0 ' + f.W + " " + f.H + '" role="img" aria-label="' + esc(head[1] + " by " + head[0]) + '">' + f.grid + '<path class="ar" d="' + area + '"/><path class="ln" d="' + d + '"/>' +
+      '<line class="xh" y1="' + f.T + '" y2="' + base + '" visibility="hidden"/><circle class="dot" r="5" visibility="hidden"/><rect x="' + f.L + '" y="' + f.T + '" width="' + f.iw + '" height="' + f.ih + '" fill="transparent"/></svg><div class="tip" hidden></div>' + table(labels, values, fmt, head);
+    var svg = el.querySelector("svg"), xh = svg.querySelector(".xh"), dot = svg.querySelector(".dot");
+    svg.addEventListener("mousemove", function (e) {
+      var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * f.W, i = Math.max(0, Math.min(labels.length - 1, Math.floor((x - f.L) / f.iw * labels.length)));
+      xh.setAttribute("x1", pts[i][0]); xh.setAttribute("x2", pts[i][0]); xh.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", pts[i][0]); dot.setAttribute("cy", pts[i][1]); dot.setAttribute("visibility", "visible");
+      tipAt(el, pts[i][0], pts[i][1], f, esc(labels[i]) + "<br><b>" + esc(fmt.tip(values[i])) + "</b>");
+    });
+    svg.addEventListener("mouseleave", function () { el.querySelector(".tip").hidden = true; xh.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
   }
-  function matchFilter(o) {
-    if (filter === "all") return true;
-    if (filter === "active") return isOpen(o);
-    if (filter === "pre") return o.has_preorder && isOpen(o);
-    return o.status === filter;
-  }
-  function digits(p) { var d = String(p).replace(/[^0-9]/g, ""); return d.length === 8 ? "973" + d : d; }
-  function renderOrders() {
-    renderStats();
-    var s = q.trim().toLowerCase();
-    var list = orders.filter(matchFilter).filter(function (o) { return !s || o.code.toLowerCase().indexOf(s) > -1 || o.customer_name.toLowerCase().indexOf(s) > -1 || o.phone.indexOf(s) > -1; });
-    if (!list.length) { $("orderList").innerHTML = '<p class="muted">No orders here yet.</p>'; return; }
-    $("orderList").innerHTML = list.map(function (o) {
-      var next = NEXT[o.status];
-      var items = (o.order_items || []).map(function (i) { return '<li><span>' + i.qty + ' × ' + esc(i.name) + (i.preorder_qty ? ' <span class="pre-tag">' + i.preorder_qty + ' from abroad</span>' : '') + '</span><span>' + money(i.unit_price_fils * i.qty) + '</span></li>'; }).join("");
-      var firstBtn = o.has_preorder ? ["preorder", "Email 2: Pre-order"] : ["confirm", "Email 1: Confirmation"];
-      return '<details class="order" data-id="' + o.id + '"' + (openIds[o.id] ? " open" : "") + '>' +
-        '<summary><span><span class="code">' + esc(o.code) + '</span> <span class="status ' + o.status + '">' + STATUS[o.status] + '</span>' + (o.has_preorder ? ' <span class="pre-tag">Abroad items</span>' : '') + (o.promo_code ? ' <span class="pre-tag" style="background:var(--color-pink)">' + esc(o.promo_code) + '</span>' : '') + '</span>' +
-        '<span class="amt">' + bd(o.total_fils) + '</span><span class="sub">' + esc(o.customer_name) + ' · ' + fmt(o.created_at) + '</span></summary>' +
-        '<div class="order__body"><div class="order__cols">' +
-        '<div><h4>Customer</h4><p><b>' + esc(o.customer_name) + '</b></p><p><a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a> · <a href="https://wa.me/' + digits(o.phone) + '" target="_blank" rel="noopener">WhatsApp</a></p><p>' + esc(o.email) + '</p>' +
-        '<h4 style="margin-top:8px">Delivery address</h4><p>' + esc(E.address(o)) + '</p>' + (o.notes ? '<h4 style="margin-top:8px">Notes</h4><p>' + esc(o.notes) + '</p>' : '') + '</div>' +
-        '<div><h4>Items</h4><ul class="items-list">' + items + '</ul>' +
-        '<div class="total-row"><span>Items price</span><span>' + bd(o.subtotal_fils) + '</span></div>' +
-        (o.discount_fils ? '<div class="total-row"><span>Discount' + (o.promo_code ? ' (' + esc(o.promo_code) + ')' : '') + '</span><span>−' + bd(o.discount_fils) + '</span></div>' : '') +
-        '<div class="total-row"><span>Delivery fee' + (o.delivery_block ? ' (block ' + o.delivery_block + ')' : '') + '</span><span>' + bd(o.delivery_fee_fils) + '</span></div><div class="total-row big"><span>Collect (cash)</span><span>' + bd(o.total_fils) + '</span></div></div></div>' +
-        '<div class="actions">' +
-        (next ? '<button class="btn btn--lime btn--sm" data-set="' + next[0] + '" data-id="' + o.id + '">' + next[1] + '</button>' : '') +
-        '<button class="btn btn--ghost btn--sm" data-parcel="' + o.id + '">Copy for Parcel</button>' +
-        '<a class="btn btn--ghost btn--sm" href="' + E.mailLink(o, firstBtn[0]) + '">' + firstBtn[1] + (o.confirm_emailed_at ? " ✓" : "") + '</a>' +
-        '<a class="btn btn--ghost btn--sm" href="' + E.mailLink(o, "delivery") + '">Email 3: Delivery day' + (o.delivery_emailed_at ? " ✓" : "") + '</a>' +
-        '<button class="btn btn--ghost btn--sm" data-sent="confirm_emailed_at" data-id="' + o.id + '">' + (o.confirm_emailed_at ? "Unmark confirmation sent" : "Mark confirmation sent") + '</button>' +
-        '<button class="btn btn--ghost btn--sm" data-sent="delivery_emailed_at" data-id="' + o.id + '">' + (o.delivery_emailed_at ? "Unmark delivery email sent" : "Mark delivery email sent") + '</button>' +
-        (isOpen(o) ? '<button class="btn btn--danger btn--sm" data-cancel="' + o.id + '">' + (confirmCancel === o.id ? "Tap again to cancel" : "Cancel order") + '</button>' : '') +
-        (o.status === "cancelled" ? '<button class="btn btn--ghost btn--sm" data-set="received" data-id="' + o.id + '">Reopen</button>' : '') +
-        '</div><div class="actions"><label class="field" style="grid-auto-flow:column;align-items:center;gap:8px">Parcel charged (fils)<input type="number" min="0" style="width:7rem" data-dcost="' + o.id + '" value="' + (o.delivery_cost_fils == null ? "" : o.delivery_cost_fils) + '" placeholder="' + o.delivery_fee_fils + '"></label><button class="btn btn--ghost btn--sm" data-dcsave="' + o.id + '">Save delivery cost</button></div></div></details>';
+  function hbars(el, list, empty, accent) {
+    if (!list.length) { el.innerHTML = '<p class="muted" style="margin:0;font-size:var(--text-sm)">' + esc(empty) + "</p>"; return; }
+    var max = Math.max.apply(null, list.map(function (x) { return x.v; })) || 1;
+    el.innerHTML = list.map(function (x) {
+      return '<div class="hb' + (accent ? " hb--accent" : "") + '"><span class="hb__t">' + esc(x.t) + '</span><span class="hb__v">' + esc(x.label != null ? x.label : x.v) + '</span><div class="hb__track"><div class="hb__fill" style="width:' + Math.max(1, x.v / max * 100) + '%"></div></div></div>';
     }).join("");
   }
-  $("orderFilters").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f;
-    document.querySelectorAll("#orderFilters .tab").forEach(function (t) { t.setAttribute("aria-pressed", t === b ? "true" : "false"); }); renderOrders();
+  var nFmt = { axis: function (v) { return Math.round(v * 10) / 10; }, tip: function (v) { return v + (v === 1 ? " visitor" : " visitors"); } };
+  var mFmt = { axis: function (v) { return v ? (v / 1000).toFixed(v < 4000 ? 1 : 0) : "0"; }, tip: function (v) { return bd(v); } };
+  function series(d, list, tkey, valFn) {
+    if (d === 1) {
+      var hrs = []; for (var h = 0; h < 24; h++) hrs.push([]);
+      list.forEach(function (x) { hrs[hourOf(x[tkey])].push(x); });
+      return { labels: hrs.map(function (_, h) { return (h < 10 ? "0" : "") + h + ":00"; }), values: hrs.map(valFn) };
+    }
+    var keys = keysFor(d), by = {}; keys.forEach(function (k) { by[k] = []; });
+    list.forEach(function (x) { var k = dayKey(x[tkey]); if (by[k]) by[k].push(x); });
+    return { labels: keys.map(dayLabel), values: keys.map(function (k) { return valFn(by[k]); }) };
+  }
+
+  /* ---------- draw ---------- */
+  var STATUS = { pending_payment: ["Waiting payment", ""], paid: ["To deliver", "pill--paid"], out_for_delivery: ["On the way", "pill--out"], delivered: ["Delivered", "pill--delivered"], cancelled: ["Cancelled", "pill--bad"], expired: ["Not paid", "pill--bad"] };
+  function pill(s) { var x = STATUS[s] || [s, ""]; return '<span class="pill ' + x[1] + '">' + esc(x[0]) + "</span>"; }
+  function itemsText(o) { return (o.items || []).map(function (l) { return l.qty + "× " + l.name + (l.free ? " (gift)" : ""); }).join(", "); }
+  function draw() {
+    var todo = rows.filter(function (o) { return o.status === "paid"; }).length;
+    $("nNew").hidden = !todo; $("nNew").textContent = todo;
+    ({ overview: drawOverview, orders: drawOrders, customers: drawCustomers, payments: drawPayments, products: drawProducts, delivery: drawDelivery, promos: drawPromos, reviews: drawReviews, analytics: drawAnalytics, chats: drawChats, settings: function () {} })[view]();
+  }
+
+  function kpi(label, value, sub) { return '<div class="kpi"><span>' + esc(label) + "</span><b>" + esc(value) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>"; }
+  function drawOverview() {
+    var d = range, paid = paidIn(d), money = paid.reduce(function (a, o) { return a + got(o); }, 0), fees = paid.reduce(function (a, o) { return a + (o.delivery_fils || 0); }, 0);
+    var evs = evIn(d), vis = uniq(evs.filter(function (e) { return e.type === "view"; })), today = uniq(ev.filter(function (e) { return e.type === "view" && dayKey(e.at) === todayKey(); }));
+    var lbl = d === 1 ? "today" : "last " + d + " days";
+    $("kpis").innerHTML = kpi("Sales", bd(money), lbl) + kpi("Paid orders", paid.length, lbl) + kpi("Average order", paid.length ? bd(money / paid.length) : "–", "including delivery") +
+      kpi("Delivery fees", bd(fees), "collected " + lbl) + kpi("Visitors", vis, today + " today") + kpi("Conversion", pct(paid.length, vis), "visitors who paid");
+    var todo = rows.filter(function (o) { return o.status === "paid"; }), wait = rows.filter(function (o) { return o.status === "pending_payment"; });
+    $("todo").hidden = !todo.length && !wait.length;
+    $("todo").innerHTML = (todo.length ? "<b>" + todo.length + " paid " + (todo.length === 1 ? "order is" : "orders are") + " waiting to be delivered.</b> " : "") + (wait.length ? wait.length + " waiting for payment. " : "") + '<button class="link" data-go="orders">Open orders</button>';
+    var vs = series(d, evs.filter(function (e) { return e.type === "view"; }), "at", function (l) { return uniq(l); });
+    barChart($("cVis"), vs.labels, vs.values, nFmt, [d === 1 ? "Hour" : "Day", "Visitors"]);
+    $("visSum").textContent = vis + " unique";
+    var rs = series(d, paid.map(function (o) { return { t: o.paid_at || o.created_at, v: got(o) }; }), "t", function (l) { return l.reduce(function (a, x) { return a + x.v; }, 0); });
+    lineChart($("cRev"), rs.labels, rs.values, mFmt, [d === 1 ? "Hour" : "Day", "Sales"]);
+    $("revSum").textContent = bd(money);
+    var q = {}; paid.forEach(function (o) { (o.items || []).forEach(function (l) { if (!l.free) q[l.name] = (q[l.name] || 0) + l.qty; }); });
+    hbars($("topProd"), Object.keys(q).sort(function (a, b) { return q[b] - q[a]; }).slice(0, 8).map(function (k) { return { t: k, v: q[k] }; }), "No paid orders in this period yet.");
+    var st = function (t) { return uniq(evs.filter(function (e) { return e.type === t; })); };
+    var fl = [["Visited the shop", st("view")], ["Opened a product", st("product")], ["Added to cart", st("add")], ["Started checkout", st("checkout")], ["Paid", st("order")]];
+    hbars($("funnel"), fl[0][1] ? fl.map(function (x) { return { t: x[0], v: x[1], label: x[1] + " · " + pct(x[1], fl[0][1]) }; }) : [], "No visitors recorded in this period yet.", true);
+    var bl = {}; paid.forEach(function (o) { if (o.block) bl[o.block] = (bl[o.block] || 0) + 1; });
+    hbars($("byBlock"), Object.keys(bl).sort(function (a, b) { return bl[b] - bl[a]; }).slice(0, 8).map(function (k) { var b = blocks.filter(function (x) { return x.block === +k; })[0]; return { t: "Block " + k + (b && b.area ? " · " + b.area : ""), v: bl[k] }; }), "No delivery orders in this period yet.");
+    var lt = rows.slice(0, 6);
+    $("latest").innerHTML = lt.length ? '<table class="tbl">' + lt.map(function (o) { return '<tr class="is-click" data-o="' + o.id + '"><td><b>' + esc(o.name) + '</b><br><span class="muted mono" style="font-size:var(--text-xs)">' + esc(o.code) + '</span></td><td>' + pill(o.status) + '</td><td class="r">' + bd(o.amount_fils) + "</td></tr>"; }).join("") + "</table>" : '<p class="muted" style="margin:0">No orders yet.</p>';
+  }
+
+  /* ---------- orders ---------- */
+  function filtered() {
+    var q = $("oQ").value.trim().toLowerCase();
+    return rows.filter(function (o) {
+      if (oSt === "todo" && o.status !== "paid") return false;
+      if (oSt === "closed" && !(o.status === "cancelled" || o.status === "expired")) return false;
+      if (["out_for_delivery", "delivered", "pending_payment"].indexOf(oSt) > -1 && o.status !== oSt) return false;
+      return !q || [o.name, o.phone, o.code, o.block, o.area, o.road].join(" ").toLowerCase().indexOf(q) > -1;
+    });
+  }
+  function drawOrders() {
+    var list = filtered();
+    if (oSt === "todo" && list.length) {
+      var need = {}; list.forEach(function (o) { (o.items || []).forEach(function (l) { need[l.name] = (need[l.name] || 0) + l.qty; }); });
+      $("pack").hidden = false; $("pack").innerHTML = "<b>To pack:</b> " + Object.keys(need).sort(function (a, b) { return need[b] - need[a]; }).map(function (k) { return esc(need[k] + " × " + k); }).join(" · ");
+    } else $("pack").hidden = true;
+    $("oList").innerHTML = list.length ? list.slice(0, 500).map(function (o) {
+      return '<tr class="is-click" data-o="' + o.id + '"><td><span class="mono" style="font-size:var(--text-xs)">' + esc(o.code) + "</span></td><td><b>" + esc(o.name) + '</b><br><span class="muted">' + esc(o.phone || "") + "</span></td><td>" + esc(o.block || "–") + (o.area ? '<br><span class="muted">' + esc(o.area) + "</span>" : "") +
+        '</td><td style="max-width:260px">' + esc(itemsText(o)) + '</td><td class="r">' + (o.block ? (o.delivery_fils ? bd(o.delivery_fils) : "Free") : "–") + '</td><td class="r"><b>' + bd(o.amount_fils) + "</b></td><td>" + pill(o.status) + '</td><td style="white-space:nowrap">' + when(o.created_at) + "</td></tr>";
+    }).join("") : '<tr><td colspan="8" class="muted" style="text-align:center;padding:40px">No orders here.</td></tr>';
+  }
+  $("oSt").addEventListener("click", function (e) { var b = e.target.closest("[data-s]"); if (!b) return; oSt = b.dataset.s; this.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); drawOrders(); });
+  $("oQ").addEventListener("input", drawOrders);
+  $("csv").addEventListener("click", function () {
+    var head = ["code", "status", "placed", "paid_at", "name", "phone", "area", "block", "road", "house", "flat", "note", "items", "promo", "discount_bd", "delivery_bd", "total_bd"];
+    var lines = [head.join(",")].concat(filtered().map(function (o) {
+      return [o.code, o.status, o.created_at, o.paid_at, o.name, o.phone, o.area, o.block, o.road, o.house, o.flat, o.address_note, itemsText(o), o.promo_code, (o.discount_fils || 0) / 1000, (o.delivery_fils || 0) / 1000, o.amount_fils / 1000]
+        .map(function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(",");
+    }));
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv" })); a.download = "detention-club-orders-" + todayKey() + ".csv"; a.click();
   });
-  $("orderSearch").addEventListener("input", function (e) { q = e.target.value; renderOrders(); });
-  $("orderList").addEventListener("toggle", function (e) { var d = e.target; if (d.dataset && d.dataset.id) openIds[d.dataset.id] = d.open; }, true);
-  $("orderList").addEventListener("click", function (e) {
-    var dcs = e.target.closest("[data-dcsave]");
-    if (dcs) {
-      var inp = document.querySelector('[data-dcost="' + dcs.dataset.dcsave + '"]'), val = parseInt(inp.value, 10);
-      if (isNaN(val) || val < 0) { toast("Enter the Parcel price in fils"); return; }
-      sb.rpc("set_delivery_cost", { p_order: dcs.dataset.dcsave, p_fils: val }).then(function (r) { if (r.error) { toast("Run the upgrade SQL first: " + r.error.message); return; } toast("Delivery cost saved"); loadAll(); });
-      return;
-    }
-    var sent = e.target.closest("[data-sent]");
-    if (sent) {
-      var oo = orders.filter(function (x) { return x.id === sent.dataset.id; })[0], patch = {};
-      patch[sent.dataset.sent] = oo[sent.dataset.sent] ? null : new Date().toISOString();
-      sb.from("orders").update(patch).eq("id", sent.dataset.id).then(function (r) { if (r.error) { toast("Run the upgrade SQL first (email tracking)"); return; } loadOrders(); });
-      return;
-    }
-    var set = e.target.closest("[data-set]"), par = e.target.closest("[data-parcel]"), can = e.target.closest("[data-cancel]");
-    if (set) { setStatus(set.dataset.id, set.dataset.set); }
-    else if (par) {
-      var o = orders.filter(function (x) { return x.id === par.dataset.parcel; })[0];
-      var txt = "Items price: " + bd(o.subtotal_fils - o.discount_fils) + "\nCollect (cash): " + bd(o.total_fils) + "\nPhone: " + o.phone + "\nLocation: " + E.address(o) + "\nOrder: " + o.code;
-      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copied for Parcel"); }, function () { toast("Copy failed"); });
-    } else if (can) {
-      if (confirmCancel === can.dataset.cancel) { confirmCancel = null; setStatus(can.dataset.cancel, "cancelled"); }
-      else { confirmCancel = can.dataset.cancel; renderOrders(); setTimeout(function () { confirmCancel = null; }, 4000); }
-    }
+
+  /* ---------- drawer ---------- */
+  var lastFocus = null;
+  function openDrawer(title, html) {
+    lastFocus = document.activeElement; $("drT").textContent = title; $("drB").innerHTML = html;
+    $("scrim").hidden = false; requestAnimationFrame(function () { $("scrim").classList.add("is-open"); $("drawer").classList.add("is-open"); });
+    $("drawer").setAttribute("tabindex", "-1"); $("drawer").focus();
+  }
+  function closeDrawer() { $("scrim").classList.remove("is-open"); $("drawer").classList.remove("is-open"); setTimeout(function () { $("scrim").hidden = true; }, 250); if (lastFocus) lastFocus.focus(); }
+  $("scrim").hidden = true;
+  $("drX").addEventListener("click", closeDrawer); $("scrim").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("drawer").classList.contains("is-open")) closeDrawer(); });
+
+  function orderById(id) { return rows.filter(function (o) { return o.id === id; })[0]; }
+  document.addEventListener("click", function (e) { var r = e.target.closest("[data-o]"); if (r && !e.target.closest("a,button")) openOrder(r.dataset.o); });
+  function openOrder(id) {
+    var o = orderById(id); if (!o) return;
+    var gifts = (o.items || []).filter(function (l) { return l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0);
+    var first = String(o.name || "").split(" ")[0];
+    var acts = [];
+    if (o.status === "paid") acts.push('<button class="btn btn--sm" data-act="out">Mark as on the way</button>', '<button class="btn btn--ghost btn--sm" data-act="delivered">Mark as delivered</button>');
+    if (o.status === "out_for_delivery") acts.push('<button class="btn btn--sm" data-act="delivered">Mark as delivered</button>', '<button class="btn btn--ghost btn--sm" data-act="back">Back to To deliver</button>');
+    if (o.status === "delivered") acts.push('<button class="btn btn--ghost btn--sm" data-act="back">Back to To deliver</button>');
+    if (o.status === "pending_payment") acts.push('<button class="btn btn--ghost btn--sm" data-act="cancel">Cancel order</button>');
+    if (!o.paid) acts.push('<button class="btn btn--ghost btn--sm" data-act="delete" style="color:var(--color-bad)">Delete</button>');
+    openDrawer("Order " + o.code,
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + pill(o.status) + '<span class="muted" style="font-size:var(--text-sm)">Placed ' + esc(when(o.created_at)) + (o.paid_at ? " · Paid " + esc(when(o.paid_at)) : "") + "</span></div>" +
+      '<div class="dr__acts">' + acts.join("") + "</div>" +
+      "<h3 style=\"font-size:var(--text-md)\">Customer</h3><dl><dt>Name</dt><dd>" + esc(o.name) + "</dd><dt>Phone</dt><dd>" + esc(o.phone || "–") + (o.phone ? ' · <a class="link" target="_blank" rel="noopener" href="' + wa(o.phone, "Hi " + first + ", this is Detention Club about your order " + o.code + ".") + '">WhatsApp</a> · <a class="link" href="tel:' + esc(o.phone) + '">Call</a>' : "") + "</dd>" +
+      (o.subject ? "<dt>Teaches</dt><dd>" + esc(o.subject) + "</dd>" : "") + (o.class_year ? "<dt>Class</dt><dd>" + esc(o.class_year) + "</dd>" : "") + "</dl>" +
+      (o.block ? "<h3 style=\"font-size:var(--text-md)\">Deliver to</h3><dl>" + (o.area ? "<dt>Area</dt><dd>" + esc(o.area) + "</dd>" : "") + "<dt>Block</dt><dd>" + esc(o.block) + "</dd><dt>Road</dt><dd>" + esc(o.road || "–") + "</dd><dt>House</dt><dd>" + esc(o.house || "–") + "</dd>" +
+        (o.flat ? "<dt>Flat</dt><dd>" + esc(o.flat) + "</dd>" : "") + (o.address_note ? "<dt>Note</dt><dd>" + esc(o.address_note) + "</dd>" : "") + '</dl><a class="link" style="font-size:var(--text-sm)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/' + encodeURIComponent("Block " + o.block + " Road " + (o.road || "") + " Bahrain") + '">Find block on Google Maps</a>' : '<p class="note">Old pick-up order (no address).</p>') +
+      "<h3 style=\"font-size:var(--text-md)\">Items</h3><div class=\"sum\" style=\"border-top:0;padding-top:0\">" + (o.items || []).map(function (l) { return "<div><span>" + esc(l.qty + " × " + l.name) + (l.free ? " (gift)" : "") + "</span><span>" + (l.free ? "Free" : bd(l.price_fils * l.qty)) + "</span></div>"; }).join("") +
+      (o.discount_fils ? '<div class="sum__save"><span>Promo ' + esc(o.promo_code || "") + "</span><span>−" + bd(o.discount_fils - gifts) + "</span></div>" : "") + (o.block ? "<div><span>Delivery</span><span>" + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" : "") +
+      '<div class="sum__total"><span>Total</span><span>' + bd(o.amount_fils) + "</span></div></div>" +
+      (o.paid ? "<h3 style=\"font-size:var(--text-md)\">Payment</h3><dl><dt>Received</dt><dd>" + bd(o.paid_fils || o.amount_fils) + "</dd>" + (o.payment_ref ? "<dt>Benefit ref</dt><dd class=\"mono\">" + esc(o.payment_ref) + "</dd>" : "") + "</dl>" +
+        (o.screenshot_path ? '<button class="btn btn--ghost btn--sm" data-shot="' + esc(o.screenshot_path) + '" style="justify-self:start">View payment screenshot</button>' : "") : ""));
+    $("drB").dataset.order = o.id;
+  }
+  function upd(id, patch, msg) { return sb.from("po_orders").update(patch).eq("id", id).then(function (r) { if (done(r, msg)) { closeDrawer(); loadOrders(); } }); }
+  $("drB").addEventListener("click", function (e) {
+    var s = e.target.closest("[data-shot]");
+    if (s) return sb.storage.from("fc-payments").createSignedUrl(s.dataset.shot, 300).then(function (r) { if (r.data) window.open(r.data.signedUrl, "_blank"); else toast("Screenshot not found"); });
+    var b = e.target.closest("[data-act]"); if (!b) return; var id = $("drB").dataset.order, now = new Date().toISOString();
+    if (b.dataset.act === "out") upd(id, { status: "out_for_delivery", out_at: now }, "Marked as on the way");
+    if (b.dataset.act === "delivered") upd(id, { status: "delivered", delivered_at: now }, "Marked as delivered");
+    if (b.dataset.act === "back") upd(id, { status: "paid", out_at: null, delivered_at: null }, "Moved back to To deliver");
+    if (b.dataset.act === "cancel" && confirm("Cancel this order? Only do this if the customer did not pay.")) upd(id, { status: "cancelled", hold_expires_at: null }, "Order cancelled");
+    if (b.dataset.act === "delete" && confirm("Delete this unpaid order for good? This can't be undone.")) sb.from("po_orders").delete().eq("id", id).then(function (r) { if (done(r, "Order deleted")) { closeDrawer(); loadOrders(); } });
   });
-  function setStatus(id, st) {
-    sb.rpc("update_order_status", { p_order: id, p_status: st }).then(function (r) {
-      if (r.error) { toast("Error: " + r.error.message); return; }
-      toast("Status: " + STATUS[st]); loadAll();
+
+  /* ---------- customers ---------- */
+  function drawCustomers() {
+    var g = {}, q = $("cQ").value.trim().toLowerCase();
+    rows.filter(function (o) { return o.paid; }).forEach(function (o) {
+      var k = last8(o.phone) || o.name; var c = g[k] || (g[k] = { name: o.name, phone: o.phone, block: o.block, n: 0, spent: 0, last: o.created_at });
+      c.n++; c.spent += got(o); if (o.created_at >= c.last) { c.last = o.created_at; c.name = o.name; c.block = o.block || c.block; }
+    });
+    var list = Object.keys(g).map(function (k) { return g[k]; }).filter(function (c) { return !q || (c.name + " " + c.phone + " " + c.block).toLowerCase().indexOf(q) > -1; }).sort(function (a, b) { return b.spent - a.spent; });
+    $("cList").innerHTML = list.length ? list.map(function (c) {
+      return "<tr><td><b>" + esc(c.name) + "</b>" + (c.n > 1 ? ' <span class="pill pill--delivered">Returning</span>' : "") + "</td><td>" + esc(c.phone || "–") + "</td><td>" + esc(c.block || "–") + '</td><td class="r">' + c.n + '</td><td class="r"><b>' + bd(c.spent) + "</b></td><td>" + esc(when(c.last)) + "</td><td>" + (c.phone ? '<a class="link" target="_blank" rel="noopener" href="' + wa(c.phone) + '">WhatsApp</a>' : "") + "</td></tr>";
+    }).join("") : '<tr><td colspan="7" class="muted" style="text-align:center;padding:40px">No paying customers yet.</td></tr>';
+  }
+  $("cQ").addEventListener("input", drawCustomers);
+
+  /* ---------- payments ---------- */
+  function drawPayments() {
+    var pass = attempts.filter(function (a) { return a.passed; }).length;
+    $("payK").innerHTML = kpi("Screenshots checked", attempts.length) + kpi("Approved", pass) + kpi("Rejected", attempts.length - pass) + kpi("Approval rate", pct(pass, attempts.length));
+    $("payList").innerHTML = attempts.length ? attempts.map(function (a) {
+      var o = a.po_orders || {}, x = a.extraction || {};
+      var read = ["amount", "amount_bhd", "amount_fils", "date", "time", "reference", "ref", "to_iban", "iban", "beneficiary"].filter(function (k) { return x[k] != null && x[k] !== ""; }).map(function (k) { return k + ": " + x[k]; }).join(" · ");
+      return "<tr><td style=\"white-space:nowrap\">" + esc(when(a.at)) + "</td><td><b>" + esc(o.name || "–") + '</b><br><span class="mono muted" style="font-size:var(--text-xs)">' + esc(o.code || "") + "</span> " + (o.amount_fils ? bd(o.amount_fils) : "") + "</td><td>" +
+        (a.passed ? '<span class="pill pill--delivered">Approved</span>' : '<span class="pill pill--bad">Rejected</span><br><span class="muted" style="font-size:var(--text-xs)">' + esc((a.reasons || []).join("; ")) + "</span>") +
+        '</td><td style="font-size:var(--text-xs);max-width:320px">' + esc(read || (a.ai_called ? "" : "Not sent to AI")) + "</td><td>" + (a.screenshot_path ? '<button class="link" data-shot="' + esc(a.screenshot_path) + '">Screenshot</button>' : "") + "</td></tr>";
+    }).join("") : '<tr><td colspan="5" class="muted" style="text-align:center;padding:40px">No payments checked yet.</td></tr>';
+  }
+  $("payList").addEventListener("click", function (e) { var s = e.target.closest("[data-shot]"); if (s) sb.storage.from("fc-payments").createSignedUrl(s.dataset.shot, 300).then(function (r) { if (r.data) window.open(r.data.signedUrl, "_blank"); else toast("Screenshot not found"); }); });
+
+  /* ---------- products ---------- */
+  var CATS = { squish: "Squishies", fidget: "Fidgets & desk", fun: "Fun & party" };
+  function soldOf(id) { var n = 0; rows.forEach(function (o) { if (o.paid) (o.items || []).forEach(function (l) { if (l.id === id && !l.free) n += l.qty; }); }); return n; }
+  function drawProducts() {
+    var views = {}; evIn(30).forEach(function (e) { if (e.type === "product" && e.product_id) views[e.product_id] = (views[e.product_id] || 0) + 1; });
+    $("pList").innerHTML = items.map(function (p) {
+      var rv = reviews.filter(function (r) { return r.product_id === p.id && r.approved; }), avg = rv.length ? (rv.reduce(function (a, r) { return a + r.rating; }, 0) / rv.length).toFixed(1) : null;
+      return '<tr class="is-click" data-p="' + p.id + '"><td><div style="display:flex;gap:10px;align-items:center"><img src="' + esc(p.image || "") + '" alt="" style="width:40px;height:40px;object-fit:contain;border:var(--rule);border-radius:var(--radius-sm);background:var(--color-paper)"><span><b>' + esc(p.name) + "</b>" + (p.featured ? ' <span class="pill">Featured</span>' : "") + "</span></div></td><td>" + esc(CATS[p.category] || p.category || "–") +
+        '</td><td class="r">' + bd(p.price_fils) + '</td><td class="r">' + (p.stock == null ? '<span class="muted">Not counted</span>' : p.stock === 0 ? '<span style="color:var(--color-bad);font-weight:650">Sold out</span>' : p.stock) + '</td><td class="r">' + soldOf(p.id) + '</td><td class="r">' + (views[p.id] || 0) +
+        "</td><td>" + (avg ? "★ " + avg + " (" + rv.length + ")" : '<span class="muted">–</span>') + "</td><td>" + (p.active ? "Yes" : '<span class="muted">Hidden</span>') + "</td></tr>";
+    }).join("");
+  }
+  $("pList").addEventListener("click", function (e) { var r = e.target.closest("[data-p]"); if (r) openProduct(+r.dataset.p); });
+  $("pNew").addEventListener("click", function () { openProduct(null); });
+  function openProduct(id) {
+    var p = id == null ? { id: null, name: "", price_fils: 1000, category: "squish", active: true, featured: false, sort: items.length + 1 } : items.filter(function (x) { return x.id === id; })[0];
+    var v = function (k) { return esc(p[k] == null ? "" : p[k]); };
+    openDrawer(id == null ? "New product" : p.name,
+      '<form id="pf" class="formgrid">' +
+      '<label class="field full">Name<input name="name" required maxlength="80" value="' + v("name") + '"></label>' +
+      '<label class="field">Price (BD)<input name="price" type="number" min="0" step="0.1" required value="' + (p.price_fils / 1000) + '"></label>' +
+      '<label class="field">Stock <small>empty = not counted</small><input name="stock" type="number" min="0" step="1" value="' + v("stock") + '"></label>' +
+      '<label class="field">Category<select name="category">' + Object.keys(CATS).map(function (k) { return '<option value="' + k + '"' + (p.category === k ? " selected" : "") + ">" + CATS[k] + "</option>"; }).join("") + "</select></label>" +
+      '<label class="field">Order on the shop<input name="sort" type="number" step="1" value="' + v("sort") + '"></label>' +
+      '<label class="field">Quality<input name="quality" maxlength="80" placeholder="e.g. Slow-rising, very soft" value="' + v("quality") + '"></label>' +
+      '<label class="field">Material<input name="material" maxlength="80" placeholder="e.g. PU foam" value="' + v("material") + '"></label>' +
+      '<label class="field full">Size<input name="size" maxlength="80" placeholder="e.g. About 12 cm" value="' + v("size") + '"></label>' +
+      '<label class="field full">Description<textarea name="description" maxlength="600">' + v("description") + "</textarea></label>" +
+      '<label class="field full">Features <small>one per line</small><textarea name="features" maxlength="1000">' + v("features") + "</textarea></label>" +
+      '<label class="field full">Main photo <small>path, e.g. images/butter-squishy.jpg</small><input name="image" maxlength="200" value="' + v("image") + '"></label>' +
+      '<label class="field full">More photos <small>one path per line</small><textarea name="images">' + esc((p.images || []).join("\n")) + "</textarea></label>" +
+      '<label class="check"><input type="checkbox" name="featured"' + (p.featured ? " checked" : "") + "><span>Featured on the home page</span></label>" +
+      '<label class="check"><input type="checkbox" name="active"' + (p.active ? " checked" : "") + "><span>Shown in the shop</span></label>" +
+      '<p class="err full" id="pfErr" role="alert"></p><div class="full" style="display:flex;gap:8px"><button class="btn btn--sm">Save product</button><button type="button" class="btn btn--ghost btn--sm" id="pfX">Cancel</button></div></form>');
+    $("pfX").addEventListener("click", closeDrawer);
+    $("pf").addEventListener("submit", function (e) {
+      e.preventDefault(); var f = e.target, val = function (n) { return f.elements[n].value.trim(); };
+      var row = { name: val("name"), price_fils: Math.round(+val("price") * 1000), stock: val("stock") === "" ? null : Math.max(0, Math.round(+val("stock"))), category: val("category"), sort: Math.round(+val("sort") || 0),
+        quality: val("quality") || null, material: val("material") || null, size: val("size") || null, description: val("description") || null, features: val("features") || null, image: val("image") || null,
+        images: val("images") ? val("images").split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean) : [], featured: f.elements.featured.checked, active: f.elements.active.checked };
+      if (!row.name || !(row.price_fils >= 0)) { $("pfErr").textContent = "Enter a name and price."; return; }
+      var q = id == null ? sb.from("po_products").insert(Object.assign({ id: items.reduce(function (a, x) { return Math.max(a, x.id); }, 0) + 1 }, row)) : sb.from("po_products").update(row).eq("id", id);
+      q.then(function (r) { if (r.error) { $("pfErr").textContent = r.error.message; return; } toast("Product saved"); closeDrawer(); sb.from("po_products").select("*").order("sort").order("id").then(function (r2) { items = r2.data || items; draw(); }); });
     });
   }
 
-  /* ---------- products & stock ---------- */
-  function resizeToBlob(file) {
-    return new Promise(function (resolve, reject) {
-      var img = new Image(), url = URL.createObjectURL(file);
-      img.onload = function () {
-        var max = 900, s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
-        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        c.toBlob(function (b) { b ? resolve(b) : reject(new Error("Could not read that image.")); }, "image/jpeg", 0.85);
-      };
-      img.onerror = function () { reject(new Error("That file is not an image.")); };
-      img.src = url;
+  /* ---------- delivery ---------- */
+  function loadBlocks() { return sb.from("po_blocks").select("*").order("block").then(function (r) { blocks = r.data || []; draw(); }); }
+  function drawDelivery() {
+    var n = {}; rows.forEach(function (o) { if (o.paid && o.block) n[o.block] = (n[o.block] || 0) + 1; });
+    $("blkCount").textContent = blocks.length + (blocks.length === 1 ? " block" : " blocks");
+    $("bList").innerHTML = blocks.length ? blocks.map(function (b) {
+      return "<tr><td><b>" + b.block + "</b></td><td>" + esc(b.area || "") + '</td><td class="r"><input type="number" min="0" step="0.1" value="' + b.fee_fils / 1000 + '" data-fee="' + b.block + '" aria-label="Fee for block ' + b.block + '"' + (b.active ? "" : " disabled") + '></td><td><label class="check"><input type="checkbox" data-on="' + b.block + '"' + (b.active ? " checked" : "") + "><span>" + (b.active ? "Yes" : "No") + '</span></label></td><td class="r">' + (n[b.block] || 0) + '</td><td><button class="link" data-del="' + b.block + '">Remove</button></td></tr>';
+    }).join("") : '<tr><td colspan="6" class="muted" style="text-align:center;padding:28px">No blocks yet. Every block pays the default fee.</td></tr>';
+    var fees = rows.filter(function (o) { return o.paid && o.block; }), month = todayKey().slice(0, 7), sum = function (l) { return l.reduce(function (a, o) { return a + (o.delivery_fils || 0); }, 0); };
+    $("feeK").innerHTML = kpi("All time", bd(sum(fees))) + kpi("This month", bd(sum(fees.filter(function (o) { return dayKey(o.paid_at || o.created_at).slice(0, 7) === month; })))) + kpi("Deliveries", fees.length) + kpi("Average fee", fees.length ? bd(sum(fees) / fees.length) : "–");
+  }
+  function blockRange() {
+    var a = Math.round(+$("bFrom").value), b = $("bTo").value ? Math.round(+$("bTo").value) : a;
+    if (!(a >= 1 && a <= 9999 && b >= a && b <= 9999)) { $("bErr").textContent = "Enter a block number (1 to 9999). For a range, the second must be bigger."; return null; }
+    if (b - a > 999) { $("bErr").textContent = "Up to 1000 blocks at a time."; return null; }
+    var out = []; for (var i = a; i <= b; i++) out.push(i); return out;
+  }
+  function saveBlocks(active) {
+    $("bErr").textContent = ""; var list = blockRange(); if (!list) return;
+    var fee = Math.round(+$("bFee").value * 1000); if (active && !(fee >= 0 && fee <= 20000)) { $("bErr").textContent = "Fee must be between 0 and 20 BD."; return; }
+    var area = $("bArea").value.trim() || null;
+    sb.from("po_blocks").upsert(list.map(function (b) { return { block: b, fee_fils: active ? fee : 0, active: active, area: area, updated_at: new Date().toISOString() }; })).then(function (r) {
+      if (done(r, (active ? "Fee saved for " : "Delivery stopped to ") + list.length + (list.length === 1 ? " block" : " blocks"))) { $("bFrom").value = $("bTo").value = ""; loadBlocks(); }
     });
   }
-  function uploadPhoto(file) {
-    return resizeToBlob(file).then(function (blob) {
-      var path = "p-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
-      return sb.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg", upsert: false }).then(function (r) {
-        if (r.error) throw new Error("Photo upload is not set up yet. Run the upgrade 3 SQL. (" + r.error.message + ")");
-        return sb.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+  $("bAdd").addEventListener("click", function () { saveBlocks(true); });
+  $("bOff").addEventListener("click", function () { saveBlocks(false); });
+  $("bList").addEventListener("change", function (e) {
+    var f = e.target.closest("[data-fee]"), c = e.target.closest("[data-on]");
+    if (f) sb.from("po_blocks").update({ fee_fils: Math.round(+f.value * 1000), updated_at: new Date().toISOString() }).eq("block", +f.dataset.fee).then(function (r) { done(r, "Fee saved", loadBlocks); });
+    if (c) sb.from("po_blocks").update({ active: c.checked, updated_at: new Date().toISOString() }).eq("block", +c.dataset.on).then(function (r) { done(r, c.checked ? "Delivering again" : "Delivery stopped", loadBlocks); });
+  });
+  $("bList").addEventListener("click", function (e) { var d = e.target.closest("[data-del]"); if (d) sb.from("po_blocks").delete().eq("block", +d.dataset.del).then(function (r) { done(r, "Block removed, it uses the default fee now", loadBlocks); }); });
+  $("dSave").addEventListener("click", function () {
+    $("dErr").textContent = "";
+    var num = function (id) { return $(id).value === "" ? null : Math.round(+$(id).value * 1000); };
+    var patch = { delivery_default_fils: num("dDef"), free_delivery_over_fils: num("dFree"), delivery_days: $("dDays").value.trim() || "1 to 2 days", delivery_text: $("dText").value.trim() || S.delivery_text, whatsapp: $("dWa").value.trim() };
+    if (patch.delivery_default_fils != null && patch.delivery_default_fils > 20000) { $("dErr").textContent = "Default fee looks too high."; return; }
+    sb.from("po_settings").update(patch).eq("id", 1).then(function (r) { if (done(r, "Delivery settings saved")) Object.assign(S, patch); });
+  });
+
+  /* ---------- promo codes ---------- */
+  function describe(p) {
+    var parts = [];
+    dealsOf(p).forEach(function (d) { parts.push((d.pct === 100 ? "free" : d.pct + "% off") + " " + (d.qty ? d.qty + " × " : "all ") + (d.ids && d.ids.length ? d.ids.map(pname).join(" / ") : "any item (cheapest first)")); });
+    if (p.pct_off) parts.push(p.pct_off + "% off the order");
+    if (p.fils_off) parts.push(bd(p.fils_off) + " off");
+    if (p.gifts && p.gifts.length) parts.push("free gift: " + p.gifts.map(function (g) { return g.qty + " × " + pname(g.id); }).join(", "));
+    return parts.join(" + ") || "nothing yet";
+  }
+  function dealsOf(p) { return p.item_deals || (p.item_pct ? [{ ids: p.product_ids || [], pct: p.item_pct, qty: p.item_qty }] : []); }
+  function rulesOf(p) {
+    return [p.for_type ? p.for_type + "s only" : "", p.once_per_phone ? "once per phone" : "", p.min_fils ? "over " + bd(p.min_fils) : "", p.max_uses ? "max " + p.max_uses + " orders" : "",
+      p.expires_at ? "ends " + new Date(p.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""].filter(Boolean).join(", ") || "none";
+  }
+  function dealRow() {
+    var d = document.createElement("div"); d.className = "pm-deal";
+    d.innerHTML = '<div class="pm-deal__top"><label class="field">% off<input type="number" class="pm-deal__pct" min="1" max="100" step="1" value="50"></label><label class="field">Pieces <small>empty = all</small><input type="number" class="pm-deal__qty" min="1" step="1"></label>' +
+      '<button type="button" class="btn btn--ghost btn--sm pm-deal__rm" aria-label="Remove this deal">✕</button></div><span class="muted" style="font-size:var(--text-xs)">Which items? Tick none for any item, cheapest first.</span><div class="pm-pick">' +
+      items.map(function (p) { return '<label class="check"><input type="checkbox" value="' + p.id + '"><span>' + esc(p.name) + "</span></label>"; }).join("") + "</div>";
+    d.querySelector(".pm-deal__rm").addEventListener("click", function () { d.remove(); preview(); });
+    $("pmDeals").appendChild(d);
+  }
+  function giftRow() {
+    var d = document.createElement("div"); d.className = "pm-gift";
+    d.innerHTML = "<select aria-label=\"Gift item\">" + items.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + "</option>"; }).join("") + '</select><input type="number" min="1" value="1" aria-label="How many"><button type="button" class="btn btn--ghost btn--sm" aria-label="Remove gift">✕</button>';
+    d.querySelector("button").addEventListener("click", function () { d.remove(); preview(); });
+    $("pmGifts").appendChild(d);
+  }
+  function formPromo() {
+    var row = { pct_off: null, fils_off: null, item_pct: null, product_ids: null, item_qty: null, gifts: null };
+    if ($("pmUsePct").checked) row.pct_off = Math.round(+$("pmPct").value);
+    if ($("pmUseFix").checked) row.fils_off = Math.round(+$("pmFix").value * 1000);
+    if ($("pmUseItem").checked) {
+      var deals = [].slice.call(document.querySelectorAll("#pmDeals .pm-deal")).map(function (d) {
+        var q = +d.querySelector(".pm-deal__qty").value;
+        return { ids: [].slice.call(d.querySelectorAll(".pm-pick input:checked")).map(function (c) { return +c.value; }), pct: Math.round(+d.querySelector(".pm-deal__pct").value), qty: q ? Math.round(q) : null };
       });
-    });
+      if (deals.length) row.item_deals = deals;
+    }
+    if ($("pmUseGift").checked) {
+      row.gifts = [].slice.call(document.querySelectorAll("#pmGifts .pm-gift")).map(function (g) { return { id: +g.querySelector("select").value, qty: Math.max(1, Math.round(+g.querySelector("input").value || 1)) }; });
+      if (!row.gifts.length) row.gifts = null;
+    }
+    row.for_type = null; row.once_per_phone = $("pmOnce").checked;
+    row.min_fils = Math.round((+$("pmMin").value || 0) * 1000);
+    row.max_uses = +$("pmMax").value ? Math.round(+$("pmMax").value) : null;
+    row.expires_at = $("pmEnd").value ? new Date($("pmEnd").value + "T23:59:59+03:00").toISOString() : null;
+    if ($("pmLetter").value.trim()) row.letter = $("pmLetter").value.trim();
+    return row;
   }
-  function loadStock() {
-    return sb.from("products").select("*").order("sort").order("id").then(function (r) {
-      products = r.data || []; fire();
-      $("stockTable").innerHTML = '<tr><th>Photo</th><th>Name</th><th>Category</th><th>Sell price (fils)</th><th>Your cost (fils)</th><th>Stock</th><th>Low at</th><th>Pre-order OK</th><th>Show</th><th></th></tr>' + products.map(function (p) {
-        return '<tr data-id="' + p.id + '"><td>' + (p.image ? '<img src="' + esc(p.image) + '" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:2px solid var(--color-ink);display:block;margin-bottom:4px">' : '<span class="muted">none</span><br>') +
-          '<label class="link-btn" style="cursor:pointer">Change<input type="file" accept="image/*" hidden data-photo="' + p.id + '"></label></td>' +
-          '<td><input type="text" data-k="name" value="' + esc(p.name) + '"></td>' +
-          '<td><select data-k="category">' + Object.keys(CATS).map(function (k) { return '<option value="' + k + '"' + (k === p.category ? " selected" : "") + '>' + CATS[k] + '</option>'; }).join("") + '</select></td>' +
-          '<td><input type="number" min="0" data-k="price_fils" value="' + p.price_fils + '"></td><td><input type="number" min="0" data-k="cost_fils" value="' + (p.cost_fils || 0) + '"></td>' +
-          '<td><input type="number" min="0" data-k="stock" value="' + p.stock + '"></td><td><input type="number" min="0" data-k="reorder_level" value="' + (p.reorder_level == null ? 5 : p.reorder_level) + '"></td>' +
-          '<td><input type="checkbox" data-k="allow_preorder"' + (p.allow_preorder === false ? "" : " checked") + '></td>' +
-          '<td><input type="checkbox" data-k="active"' + (p.active ? " checked" : "") + '></td><td><button class="btn btn--sm" data-save="' + p.id + '">Save</button></td></tr>';
-      }).join("");
-    });
+  function preview() { var r = formPromo(); $("pmPreview").textContent = "Customers get: " + describe(r) + ". Rules: " + rulesOf(r) + "."; }
+  function setKind() {
+    document.querySelectorAll(".pm-part").forEach(function (part) { part.querySelector(".pm-body").hidden = !part.querySelector("input[type=checkbox]").checked; });
+    if ($("pmUseGift").checked && !$("pmGifts").children.length) giftRow();
+    if ($("pmUseItem").checked && !$("pmDeals").children.length) dealRow();
+    preview();
   }
-  $("stockTable").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-save]"); if (!b) return;
-    var tr = b.closest("tr"), v = {};
-    tr.querySelectorAll("[data-k]").forEach(function (el) { var k = el.dataset.k; v[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Math.max(0, parseInt(el.value || "0", 10)) : el.value.trim(); });
-    sb.from("products").update(v).eq("id", Number(b.dataset.save)).then(function (r) { toast(r.error ? "Error: " + r.error.message + (/allow_preorder|cost_fils|reorder_level/.test(r.error.message) ? " (run the upgrade SQL)" : "") : "Saved"); loadStock(); });
+  ["pmUsePct", "pmUseFix", "pmUseItem", "pmUseGift"].forEach(function (id) { $(id).addEventListener("change", setKind); });
+  $("p_promos").addEventListener("input", preview); $("p_promos").addEventListener("change", preview);
+  $("pmAddGift").addEventListener("click", function () { giftRow(); preview(); });
+  $("pmAddDeal").addEventListener("click", function () { dealRow(); preview(); });
+  $("pmRand").addEventListener("click", function () { var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", c = "DC"; for (var i = 0; i < 6; i++) c += a[Math.floor(Math.random() * a.length)]; $("pmCode").value = c; });
+  function loadPromos() { return sb.from("po_promos").select("*").order("created_at", { ascending: false }).then(function (r) { promos = r.data || []; draw(); }); }
+  function drawPromos() {
+    preview();
+    var used = {}, saved = {};
+    rows.forEach(function (o) { if (o.promo_code && o.paid) { used[o.promo_code] = (used[o.promo_code] || 0) + 1; saved[o.promo_code] = (saved[o.promo_code] || 0) + (o.discount_fils || 0); } });
+    $("promoTable").innerHTML = "<thead><tr><th>Code</th><th>Gives</th><th>Rules</th><th class=\"r\">Used</th><th>On</th><th></th></tr></thead><tbody>" + promos.map(function (p) {
+      return "<tr><td><b class=\"mono\">" + esc(p.code) + "</b></td><td>" + esc(describe(p)) + "</td><td>" + esc(rulesOf(p)) + '</td><td class="r">' + (used[p.code] || 0) + (saved[p.code] ? '<br><span class="muted">−' + bd(saved[p.code]) + "</span>" : "") +
+        '</td><td><input type="checkbox" data-pmon="' + esc(p.code) + '"' + (p.active ? " checked" : "") + ' aria-label="Code on"></td><td style="white-space:nowrap"><button class="link" data-pmletter="' + esc(p.code) + '">' + (p.letter ? "Edit letter" : "Add letter") + '</button> · <button class="link" data-pmdel="' + esc(p.code) + '" style="color:var(--color-bad)">Delete</button></td></tr>';
+    }).join("") + (promos.length ? "" : '<tr><td colspan="6" class="muted" style="text-align:center;padding:28px">No promo codes yet.</td></tr>') + "</tbody>";
+  }
+  $("pmBtn").addEventListener("click", function () {
+    $("pmErr").textContent = "";
+    var code = $("pmCode").value.trim().toUpperCase().replace(/\s+/g, ""), row = formPromo();
+    if (!/^[A-Z0-9_-]{3,20}$/.test(code)) { $("pmErr").textContent = "Code: use 3 to 20 letters or numbers, no spaces."; return; }
+    if (row.pct_off == null && row.fils_off == null && !row.item_deals && !row.gifts) { $("pmErr").textContent = "Tick at least one thing the code gives."; return; }
+    if ((row.item_deals || []).some(function (d) { return !(d.pct >= 1 && d.pct <= 100); }) || (row.pct_off != null && !(row.pct_off >= 1 && row.pct_off <= 100))) { $("pmErr").textContent = "Percent must be between 1 and 100."; return; }
+    if (row.fils_off != null && !(row.fils_off >= 100)) { $("pmErr").textContent = "BD off must be at least 0.100."; return; }
+    row.code = code;
+    sb.from("po_promos").insert(row).then(function (r) {
+      if (r.error) { $("pmErr").textContent = r.error.code === "23505" ? "That code already exists." : r.error.message; return; }
+      toast("Promo code " + code + " added");
+      ["pmCode", "pmMin", "pmMax", "pmEnd", "pmLetter"].forEach(function (id) { $(id).value = ""; }); $("pmOnce").checked = false; $("pmGifts").innerHTML = ""; $("pmDeals").innerHTML = "";
+      ["pmUsePct", "pmUseFix", "pmUseItem", "pmUseGift"].forEach(function (id) { $(id).checked = false; }); setKind();
+      loadPromos();
+    });
   });
-  $("stockTable").addEventListener("change", function (e) {
-    var f = e.target.closest("[data-photo]"); if (!f || !f.files[0]) return;
-    toast("Uploading photo…");
-    uploadPhoto(f.files[0]).then(function (url) { return sb.from("products").update({ image: url }).eq("id", Number(f.dataset.photo)); })
-      .then(function (r) { if (r && r.error) throw r.error; toast("Photo saved"); loadStock(); }, function (err) { toast(err.message); });
+  $("promoTable").addEventListener("change", function (e) {
+    var c = e.target.closest("[data-pmon]"); if (!c) return;
+    sb.from("po_promos").update({ active: c.checked }).eq("code", c.dataset.pmon).then(function (r) { done(r, c.checked ? "Code turned on" : "Code turned off", loadPromos); });
   });
-  $("addProduct").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var file = $("npFile").files[0];
-    var make = function (url) {
-      return sb.from("products").insert({ name: $("npName").value.trim(), category: $("npCat").value, price_fils: parseInt($("npPrice").value, 10), cost_fils: parseInt($("npCost").value || "0", 10), stock: parseInt($("npStock").value, 10), description: $("npDesc").value.trim(), image: url || null, allow_preorder: $("npPre").checked, sort: 100 });
-    };
-    (file ? uploadPhoto(file) : Promise.resolve(null)).then(make).then(function (r) {
-      if (r.error) { toast("Error: " + r.error.message); return; }
-      toast("Product added"); $("addProduct").reset(); loadStock();
-    }, function (err) { toast(err.message); });
+  var letterCode = null;
+  $("pmLetterText").addEventListener("input", function () { $("pmLetterCount").textContent = this.value.length; });
+  $("pmLetterDlg").addEventListener("close", function () {
+    if ($("pmLetterDlg").returnValue !== "save" || !letterCode) return;
+    var text = $("pmLetterText").value.trim() || null, code = letterCode;
+    sb.from("po_promos").update({ letter: text }).eq("code", code).then(function (r) { done(r, text ? "Letter saved for " + code : "Letter removed", loadPromos); });
+  });
+  $("promoTable").addEventListener("click", function (e) {
+    var l = e.target.closest("[data-pmletter]");
+    if (l) {
+      letterCode = l.dataset.pmletter; var p = promos.filter(function (x) { return x.code === letterCode; })[0] || {};
+      $("pmLetterTitle").textContent = "Letter for " + letterCode; $("pmLetterText").value = p.letter || ""; $("pmLetterCount").textContent = (p.letter || "").length;
+      $("pmLetterDlg").returnValue = ""; $("pmLetterDlg").showModal(); return;
+    }
+    var b = e.target.closest("[data-pmdel]"); if (!b) return;
+    if (!confirm("Delete promo code " + b.dataset.pmdel + "? Orders that already used it keep their discount.")) return;
+    sb.from("po_promos").delete().eq("code", b.dataset.pmdel).then(function (r) { done(r, "Promo code deleted", loadPromos); });
   });
 
   /* ---------- reviews ---------- */
-  function loadReviews() {
-    return sb.from("reviews").select("*, orders(code)").order("created_at", { ascending: false }).then(function (r) {
-      var list = r.data || [];
-      $("reviewAdmin").innerHTML = list.length ? list.map(function (v) {
-        return '<div class="review" style="margin-bottom:var(--space-md)"><span class="stars-ro">' + "★".repeat(v.rating) + "☆".repeat(5 - v.rating) + '</span> <span class="status ' + (v.approved ? "ready" : "received") + '">' + (v.approved ? "Published" : "Waiting") + '</span>' +
-          '<p>' + esc(v.comment) + '</p><b>' + esc(v.first_name) + ' · ' + esc(v.orders ? v.orders.code : "") + ' · ' + fmt(v.created_at) + '</b>' +
-          '<div class="actions" style="margin-top:var(--space-sm)"><button class="btn btn--sm" data-rv="' + v.id + '" data-a="' + (v.approved ? "0" : "1") + '">' + (v.approved ? "Unpublish" : "Publish") + '</button><button class="btn btn--danger btn--sm" data-rvdel="' + v.id + '">Delete</button></div></div>';
-      }).join("") : '<p class="muted">No reviews yet.</p>';
-    });
+  function drawReviews() {
+    $("rList").innerHTML = reviews.length ? reviews.map(function (r) {
+      return "<tr><td>" + esc(pname(r.product_id)) + "</td><td style=\"white-space:nowrap;color:var(--color-star)\">" + "★★★★★".slice(0, r.rating) + '<span style="color:var(--color-line-strong)">' + "★★★★★".slice(r.rating) + "</span></td><td style=\"max-width:360px\">" + esc(r.comment || "") + "</td><td>" + esc(r.name) + '<br><span class="muted mono" style="font-size:var(--text-xs)">' + esc(r.order_code) + " · " + esc(when(r.created_at)) +
+        '</span></td><td><input type="checkbox" data-rv="' + r.id + '"' + (r.approved ? " checked" : "") + ' aria-label="Show on shop"></td><td><button class="link" data-rdel="' + r.id + '" style="color:var(--color-bad)">Delete</button></td></tr>';
+    }).join("") : '<tr><td colspan="6" class="muted" style="text-align:center;padding:40px">No reviews yet. Customers can review an item after they pay, using their order code.</td></tr>';
   }
-  $("reviewAdmin").addEventListener("click", function (e) {
-    var a = e.target.closest("[data-rv]"), d = e.target.closest("[data-rvdel]");
-    if (a) sb.from("reviews").update({ approved: a.dataset.a === "1" }).eq("id", Number(a.dataset.rv)).then(loadReviews);
-    if (d) { if (d.dataset.sure) sb.from("reviews").delete().eq("id", Number(d.dataset.rvdel)).then(loadReviews); else { d.dataset.sure = "1"; d.textContent = "Tap again"; } }
-  });
+  function loadReviews() { return sb.from("po_reviews").select("*").order("created_at", { ascending: false }).limit(1000).then(function (r) { reviews = r.data || []; draw(); }); }
+  $("rList").addEventListener("change", function (e) { var c = e.target.closest("[data-rv]"); if (c) sb.from("po_reviews").update({ approved: c.checked }).eq("id", +c.dataset.rv).then(function (r) { done(r, c.checked ? "Review shown" : "Review hidden", loadReviews); }); });
+  $("rList").addEventListener("click", function (e) { var d = e.target.closest("[data-rdel]"); if (d && confirm("Delete this review for good?")) sb.from("po_reviews").delete().eq("id", +d.dataset.rdel).then(function (r) { done(r, "Review deleted", loadReviews); }); });
 
-  /* ---------- visitors ---------- */
-  function loadViews() {
-    sb.from("page_views").select("visitor_id,device,at").order("at", { ascending: false }).limit(5000).then(function (r) {
-      var rows = r.data || [], today = dayKey(new Date()), uniq = {}; rows.forEach(function (x) { uniq[x.visitor_id] = 1; });
-      var td = rows.filter(function (x) { return dayKey(x.at) === today; }).length;
-      $("vStats").innerHTML = [[rows.length, "Views (latest 5000)"], [Object.keys(uniq).length, "Visitors"], [td, "Views today"]].map(function (c) { return '<div class="stat"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join("");
-      var days = {}; for (var i = 0; i < 14; i++) { days[dayKey(Date.now() - i * 864e5)] = 0; }
-      rows.forEach(function (x) { var k = dayKey(x.at); if (k in days) days[k]++; });
-      var dk = Object.keys(days).sort(), mx = Math.max.apply(null, dk.map(function (k) { return days[k]; }).concat(1));
-      $("vDays").innerHTML = dk.map(function (k) { return '<div class="bar"><span>' + k.slice(5) + '</span><i style="width:' + Math.max(2, Math.round(days[k] / mx * 100)) + '%"></i><em>' + days[k] + '</em></div>'; }).join("");
-      var dev = {}; rows.forEach(function (x) { dev[x.device || "?"] = (dev[x.device || "?"] || 0) + 1; });
-      var dm = Math.max.apply(null, Object.keys(dev).map(function (k) { return dev[k]; }).concat(1));
-      $("vDevices").innerHTML = Object.keys(dev).map(function (k) { return '<div class="bar"><span>' + esc(k) + '</span><i style="width:' + Math.round(dev[k] / dm * 100) + '%"></i><em>' + dev[k] + '</em></div>'; }).join("") || '<p class="muted">No visits yet.</p>';
-    });
+  /* ---------- analytics ---------- */
+  function host(r) { try { var h = new URL(r).hostname.replace(/^www\./, ""); if (/instagram/.test(h)) return "Instagram"; if (/google/.test(h)) return "Google"; if (/whatsapp|wa\.me/.test(h)) return "WhatsApp"; if (/tiktok/.test(h)) return "TikTok"; if (/facebook|fb\./.test(h)) return "Facebook"; return h; } catch (e) { return "Other"; } }
+  function count(list, fn) { var m = {}; list.forEach(function (x) { var k = fn(x); if (k) m[k] = (m[k] || 0) + 1; }); return Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }).map(function (k) { return { t: k, v: m[k] }; }); }
+  function drawAnalytics() {
+    var d = range, evs = evIn(d), views = evs.filter(function (e) { return e.type === "view"; }), vis = uniq(views);
+    var mob = uniq(views.filter(function (e) { return e.device === "mobile"; }));
+    var paid = paidIn(d).length;
+    $("aK").innerHTML = kpi("Unique visitors", vis) + kpi("Page views", views.length) + kpi("Pages per visitor", vis ? (views.length / vis).toFixed(1) : "–") + kpi("On mobile", pct(mob, vis)) + kpi("Visitors who paid", pct(paid, vis)) + kpi("Questions to AI", evs.filter(function (e) { return e.type === "chat"; }).length);
+    var vs = series(d, views, "at", function (l) { return uniq(l); });
+    barChart($("cVis2"), vs.labels, vs.values, nFmt, [d === 1 ? "Hour" : "Day", "Visitors"]);
+    var adds = {}; evs.forEach(function (e) { if (e.type === "add" && e.product_id) adds[e.product_id] = (adds[e.product_id] || 0) + 1; });
+    hbars($("aViews"), count(evs.filter(function (e) { return e.type === "product"; }), function (e) { return e.product_id; }).slice(0, 8).map(function (x) { return { t: pname(x.t), v: x.v, label: x.v + " · " + (adds[x.t] || 0) + " added" }; }), "No product views yet.");
+    hbars($("aSearch"), count(evs.filter(function (e) { return e.type === "search" && e.q; }), function (e) { return e.q.toLowerCase().trim(); }).slice(0, 8), "No searches yet.", true);
+    hbars($("aRef"), count(views, function (e) { return e.ref ? host(e.ref) : "Direct or app link"; }).slice(0, 8), "No visits yet.");
+    hbars($("aDev"), count(views, function (e) { return e.device === "mobile" ? "Mobile" : e.device === "desktop" ? "Computer" : "Unknown"; }).map(function (x) { return { t: x.t, v: x.v, label: pct(x.v, views.length) }; }), "No visits yet.");
+    var hrs = []; for (var h = 0; h < 24; h++) hrs.push(0); views.forEach(function (e) { hrs[hourOf(e.at)]++; });
+    barChart($("cHour"), hrs.map(function (_, h) { return (h < 10 ? "0" : "") + h; }), hrs, { axis: nFmt.axis, tip: function (v) { return v + " page views"; } }, ["Hour", "Page views"]);
   }
+
+  /* ---------- chats ---------- */
+  function drawChats() {
+    var m = chats.filter(function (c) { return inRange(c.at, 30); });
+    var u = uniq(m); $("chatSum").textContent = m.length + (m.length === 1 ? " question" : " questions") + " in the last 30 days · " + u + (u === 1 ? " person" : " people");
+    $("chatList").innerHTML = chats.length ? chats.map(function (c) {
+      return '<div class="chatq"><span class="muted" style="font-size:var(--text-xs)">' + esc(when(c.at)) + " · visitor " + esc(String(c.visitor_id || "").slice(0, 6)) + "</span><b>" + esc(c.question) + "</b><p>" + esc(c.answer || "(no answer)") + "</p></div>";
+    }).join("") : '<p class="muted" style="margin:0">No questions yet. Customers see an "Ask us anything" button on the shop.</p>';
+  }
+
+  /* ---------- settings ---------- */
+  function fillForms() {
+    $("sOpen").checked = !!S.orders_open; $("sIban").value = S.iban || ""; $("sAcc").value = S.account_name || ""; $("sMax").value = S.max_qty_per_item || 10; $("sHold").value = S.hold_minutes || 30;
+    $("dDef").value = S.delivery_default_fils == null ? "" : S.delivery_default_fils / 1000; $("dFree").value = S.free_delivery_over_fils == null ? "" : S.free_delivery_over_fils / 1000;
+    $("dDays").value = S.delivery_days || ""; $("dText").value = S.delivery_text || ""; $("dWa").value = S.whatsapp || "";
+  }
+  $("sBtn").addEventListener("click", function () {
+    $("sErr").textContent = "";
+    var iban = $("sIban").value.replace(/\s+/g, "").toUpperCase();
+    if (!/^[A-Z]{2}[0-9A-Z]{13,32}$/.test(iban)) { $("sErr").textContent = "Enter a valid IBAN."; return; }
+    var patch = { orders_open: $("sOpen").checked, iban: iban, account_name: $("sAcc").value.trim(), max_qty_per_item: Math.min(100, Math.max(1, Math.round(+$("sMax").value || 10))), hold_minutes: Math.min(120, Math.max(5, Math.round(+$("sHold").value || 30))) };
+    sb.from("po_settings").update(patch).eq("id", 1).then(function (r) { if (r.error) $("sErr").textContent = r.error.message; else { Object.assign(S, patch); toast("Settings saved"); } });
+  });
+  $("pwBtn").addEventListener("click", function () {
+    var v = $("pw1").value; $("pwErr").textContent = "";
+    if (v.length < 6) { $("pwErr").textContent = "Use at least 6 characters."; return; }
+    sb.auth.updateUser({ password: v }).then(function (r) { if (r.error) $("pwErr").textContent = r.error.message; else { $("pw1").value = ""; toast("Password changed"); } });
+  });
+  $("tBtn").addEventListener("click", function () {
+    var f = $("tFile").files[0]; if (!f) { toast("Choose a screenshot first"); return; }
+    var out = $("tOut"); out.hidden = false; out.textContent = "Checking…";
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      sb.functions.invoke("verify-payments", { body: { kind: "preorder", dry_run: true, image_base64: c.toDataURL("image/jpeg", 0.9).split(",")[1], media_type: "image/jpeg", expected_fils: Math.round(+$("tAmt").value * 1000) || 500 } })
+        .then(function (r) { out.textContent = JSON.stringify(r.data || r.error, null, 2); });
+    };
+    img.src = url;
+  });
 })();

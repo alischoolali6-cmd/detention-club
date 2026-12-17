@@ -1,7 +1,7 @@
 // Public Supabase values (the anon key is safe to publish; security comes from the database rules in supabase-setup.sql).
 window.DC_CONFIG = {
-  // "event" = Bahrain National Day event page (no online ordering). Change to "store" to bring the online store back.
-  mode: "event",
+  // The online store (index, checkout, track, admin) runs on the po_* tables in supabase-store.sql.
+  mode: "store",
   // true = show the Pre-order page (Quest School teachers and students, Benefit only). See SETUP-PREORDER.md.
   preorderEnabled: true,
   supabaseUrl: "https://ghxdhdmtaeeymzdcdinu.supabase.co",

@@ -1,215 +1,241 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
-<title>Detention Club Admin</title>
-<link rel="stylesheet" href="styles.css">
-<script src="config.js"></script>
-<script>if (window.DC_CONFIG && DC_CONFIG.mode === "event" && DC_CONFIG.preorderEnabled) location.replace("po-admin.html");</script>
+<title>Admin · Detention Club</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="admin.css">
 </head>
-<body class="admin">
-<div class="wrap" style="padding-block:var(--space-lg) var(--space-2xl)">
+<body class="adm-body">
 
-  <section id="loginView" class="form-card login-card" style="padding:var(--space-lg)">
-    <h1 style="font-size:var(--text-xl)">Admin login</h1>
-    <form id="loginForm" class="form-grid" style="margin-top:var(--space-md)">
-      <label class="field">Username<input id="lEmail" type="text" autocomplete="username" autocapitalize="none" required></label>
-      <label class="field">Password<input id="lPass" type="password" autocomplete="current-password" required></label>
-      <p class="err" id="lErr" role="alert"></p>
-      <button class="btn" type="submit">Log in</button>
-    </form>
-  </section>
+<div class="adm-login" id="loginView">
+  <form class="panel" id="loginForm">
+    <a class="brand" href="index.html"><span class="brand__mark">DC</span><span>DETENTION CLUB</span></a>
+    <h1>Admin sign in</h1>
+    <label class="field">Username<input id="lUser" autocomplete="username" required></label>
+    <label class="field">Password<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="lErr" role="alert"></p>
+    <button class="btn btn--block" id="lBtn">Sign in</button>
+  </form>
+</div>
 
-  <section id="app" hidden style="padding:0">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--space-md);flex-wrap:wrap">
-      <h1 style="font-size:var(--text-xl)">Detention Club admin</h1>
-      <div class="actions">
-        <button class="btn btn--ghost btn--sm" id="refreshBtn">Refresh</button>
-        <a class="btn btn--ghost btn--sm" href="index.html">View site</a>
-        <button class="btn btn--ghost btn--sm" id="logoutBtn">Log out</button>
+<div class="adm" id="app" hidden>
+  <aside class="side">
+    <a class="brand" href="index.html" target="_blank" rel="noopener"><span class="brand__mark">DC</span><span>DETENTION CLUB</span></a>
+    <nav id="nav" aria-label="Admin">
+      <span class="side__grp">Sales</span>
+      <button class="side__a" data-v="overview" aria-current="page">Overview</button>
+      <button class="side__a" data-v="orders">Orders <span class="side__n" id="nNew" hidden></span></button>
+      <button class="side__a" data-v="customers">Customers</button>
+      <button class="side__a" data-v="payments">Payments</button>
+      <span class="side__grp">Shop</span>
+      <button class="side__a" data-v="products">Products</button>
+      <button class="side__a" data-v="delivery">Delivery fees</button>
+      <button class="side__a" data-v="promos">Promo codes</button>
+      <button class="side__a" data-v="reviews">Reviews</button>
+      <span class="side__grp">Insights</span>
+      <button class="side__a" data-v="analytics">Visitors</button>
+      <button class="side__a" data-v="chats">AI assistant</button>
+      <button class="side__a" data-v="settings">Settings</button>
+    </nav>
+    <div class="side__foot"><span id="who"></span><a href="index.html" target="_blank" rel="noopener">Open the shop</a><button id="logout">Sign out</button></div>
+  </aside>
+
+  <main class="main">
+    <!-- OVERVIEW -->
+    <section data-view="overview">
+      <div class="top"><h1>Overview</h1><div class="top__tools"><div class="seg" id="range" role="group" aria-label="Time range"><button data-d="1">Today</button><button data-d="7">7 days</button><button data-d="30" aria-pressed="true">30 days</button><button data-d="90">90 days</button></div></div></div>
+      <div class="kpis" id="kpis" style="margin-top:var(--space-lg)"></div>
+      <div class="note note--warn" id="todo" hidden style="margin-top:var(--space-lg)"></div>
+      <div class="cols" style="margin-top:var(--space-lg)">
+        <div class="box"><div class="box__h"><h2>Visitors per day</h2><span id="visSum"></span></div><div class="chart" id="cVis"></div></div>
+        <div class="box"><div class="box__h"><h2>Sales per day</h2><span id="revSum"></span></div><div class="chart" id="cRev"></div></div>
       </div>
-    </div>
-
-    <div class="notice" id="alertBar" hidden style="margin-top:var(--space-md)"></div>
-    <div class="tabs-bar" id="mainTabs">
-      <button class="tab" data-tab="orders" aria-pressed="true">Orders <span id="newBadge"></span></button>
-      <button class="tab" data-tab="money" aria-pressed="false">Money</button>
-      <button class="tab" data-tab="restock" aria-pressed="false">Restock <span id="restockBadge"></span></button>
-      <button class="tab" data-tab="stock" aria-pressed="false">Stock &amp; prices</button>
-      <button class="tab" data-tab="promos" aria-pressed="false">Promo codes</button>
-      <button class="tab" data-tab="zones" aria-pressed="false">Delivery fees</button>
-      <button class="tab" data-tab="reviews" aria-pressed="false">Reviews</button>
-      <button class="tab" data-tab="visitors" aria-pressed="false">Visitors</button>
-      <button class="tab" data-tab="data" aria-pressed="false">Customer data</button>
-    </div>
+      <div class="cols" style="margin-top:var(--space-lg)">
+        <div class="box"><div class="box__h"><h2>Most ordered</h2><span>pieces sold</span></div><div class="hbars" id="topProd"></div></div>
+        <div class="box"><div class="box__h"><h2>Shopping funnel</h2><span>unique visitors</span></div><div class="hbars" id="funnel"></div></div>
+      </div>
+      <div class="cols" style="margin-top:var(--space-lg)">
+        <div class="box"><div class="box__h"><h2>Orders by block</h2><span>paid orders</span></div><div class="hbars" id="byBlock"></div></div>
+        <div class="box"><div class="box__h"><h2>Latest orders</h2><button class="link" data-go="orders">All orders</button></div><div id="latest"></div></div>
+      </div>
+    </section>
 
     <!-- ORDERS -->
-    <div id="tab-orders">
-      <div class="stats" id="stats"></div>
-      <div class="form-card" style="margin-bottom:var(--space-md)">
-        <div class="actions" style="align-items:center">
-          <button class="btn btn--blue btn--sm" id="p1Btn">Prompt 1: Confirmation emails</button>
-          <button class="btn btn--blue btn--sm" id="p2Btn">Prompt 2: Parcel + delivery emails</button>
-          <button class="btn btn--ghost btn--sm" id="previewBtn">Preview the 3 emails</button>
+    <section data-view="orders" hidden>
+      <div class="top"><h1>Orders</h1><div class="top__tools"><button class="btn btn--ghost btn--sm" id="csv">Download CSV</button></div></div>
+      <div class="filters" style="margin:var(--space-lg) 0 var(--space-md)">
+        <div class="seg" id="oSt" role="group" aria-label="Status"><button data-s="todo" aria-pressed="true">To deliver</button><button data-s="out_for_delivery">On the way</button><button data-s="delivered">Delivered</button><button data-s="pending_payment">Waiting payment</button><button data-s="closed">Cancelled</button><button data-s="all">All</button></div>
+        <input class="input" id="oQ" placeholder="Search name, phone, code, block" aria-label="Search orders">
+      </div>
+      <div class="note" id="pack" hidden style="margin-bottom:var(--space-md)"></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Order</th><th>Customer</th><th>Block</th><th>Items</th><th class="r">Delivery</th><th class="r">Total</th><th>Status</th><th>Placed</th></tr></thead><tbody id="oList"></tbody></table></div>
+    </section>
+
+    <!-- CUSTOMERS -->
+    <section data-view="customers" hidden>
+      <div class="top"><h1>Customers</h1><input class="input" id="cQ" placeholder="Search" aria-label="Search customers" style="max-width:260px"></div>
+      <div class="tbl-wrap" style="margin-top:var(--space-lg)"><table class="tbl"><thead><tr><th>Customer</th><th>Phone</th><th>Block</th><th class="r">Orders</th><th class="r">Spent</th><th>Last order</th><th></th></tr></thead><tbody id="cList"></tbody></table></div>
+    </section>
+
+    <!-- PAYMENTS -->
+    <section data-view="payments" hidden>
+      <div class="top"><h1>Payments</h1><span class="muted">Every screenshot the AI checked</span></div>
+      <div class="kpis" id="payK" style="margin-top:var(--space-lg)"></div>
+      <div class="tbl-wrap" style="margin-top:var(--space-lg)"><table class="tbl"><thead><tr><th>When</th><th>Order</th><th>Result</th><th>What the AI read</th><th></th></tr></thead><tbody id="payList"></tbody></table></div>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section data-view="products" hidden>
+      <div class="top"><h1>Products</h1><button class="btn btn--sm" id="pNew">Add a product</button></div>
+      <div class="tbl-wrap" style="margin-top:var(--space-lg)"><table class="tbl"><thead><tr><th>Product</th><th>Category</th><th class="r">Price</th><th class="r">Stock</th><th class="r">Sold</th><th class="r">Views</th><th>Rating</th><th>Shown</th></tr></thead><tbody id="pList"></tbody></table></div>
+    </section>
+
+    <!-- DELIVERY -->
+    <section data-view="delivery" hidden>
+      <div class="top"><h1>Delivery fees</h1></div>
+      <div class="cols cols--wide" style="margin-top:var(--space-lg)">
+        <div class="box">
+          <div class="box__h"><h2>Fees by block</h2><span id="blkCount"></span></div>
+          <p class="muted" style="font-size:var(--text-sm);margin:0">A block in this list uses its own fee. Turn a block off to stop delivering there. Every other block uses the default fee.</p>
+          <div class="formgrid" style="grid-template-columns:repeat(4,minmax(0,1fr));align-items:end">
+            <label class="field">From block<input id="bFrom" type="number" min="1" max="9999"></label>
+            <label class="field">To block <small>(optional)</small><input id="bTo" type="number" min="1" max="9999"></label>
+            <label class="field">Fee (BD)<input id="bFee" type="number" min="0" step="0.1" value="1"></label>
+            <label class="field">Area <small>(optional)</small><input id="bArea" maxlength="60"></label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn--sm" id="bAdd">Save fee for these blocks</button><button class="btn btn--ghost btn--sm" id="bOff">We don't deliver to these blocks</button></div>
+          <p class="err" id="bErr" role="alert"></p>
+          <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Block</th><th>Area</th><th class="r">Fee</th><th>Delivering</th><th class="r">Orders</th><th></th></tr></thead><tbody id="bList"></tbody></table></div>
         </div>
-        <p class="stock-note" style="margin-top:6px">Press <b>Confirm order</b> on each order during the day. At the end of the day press Prompt 1 and paste it into Claude Cowork to send the confirmation emails. Then press <b>Confirm for delivery</b> on the orders you want delivered and use Prompt 2 to book the Parcel drivers and send the delivery-day emails.</p>
-        <div id="previewBox" hidden style="display:grid;gap:var(--space-md);margin-top:var(--space-md)">
-          <div><h3 style="font-size:var(--text-md)">Email 1: Order confirmation (arrives in 1 to 2 days)</h3><pre id="previewConfirm" class="notice" style="white-space:pre-wrap;font-family:inherit;font-weight:500"></pre></div>
-          <div><h3 style="font-size:var(--text-md)">Email 2: Pre-order (items not available in Bahrain)</h3><pre id="previewPre" class="notice" style="white-space:pre-wrap;font-family:inherit;font-weight:500"></pre></div>
-          <div><h3 style="font-size:var(--text-md)">Email 3: Delivery day (arrives today)</h3><pre id="previewDelivery" class="notice" style="white-space:pre-wrap;font-family:inherit;font-weight:500"></pre></div>
+        <div class="box">
+          <div class="box__h"><h2>Default rules</h2></div>
+          <label class="field">Default fee for other blocks (BD) <small>empty = only deliver to blocks in the list</small><input id="dDef" type="number" min="0" step="0.1"></label>
+          <label class="field">Free delivery when items reach (BD) <small>empty = never free</small><input id="dFree" type="number" min="0" step="0.5"></label>
+          <label class="field">Delivery time<input id="dDays" maxlength="40" placeholder="1 to 2 days"></label>
+          <label class="field">Message after paying<textarea id="dText" maxlength="300"></textarea></label>
+          <label class="field">WhatsApp number for customers <small>optional, with country code</small><input id="dWa" maxlength="20" placeholder="+973..."></label>
+          <p class="err" id="dErr" role="alert"></p>
+          <button class="btn btn--sm" id="dSave" style="justify-self:start">Save</button>
+          <div class="box__h" style="margin-top:var(--space-md)"><h2>Delivery fees collected</h2></div>
+          <div class="kpis" id="feeK" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
         </div>
-        <div class="field" id="promptBox" hidden style="margin-top:var(--space-sm)"><textarea id="promptText" rows="12" readonly></textarea><div class="actions"><button class="btn btn--ghost btn--sm" id="promptCopy">Copy prompt</button></div></div>
       </div>
-      <div class="tabs" id="orderFilters"></div>
-      <div class="field" style="max-width:22rem;margin-bottom:var(--space-md)"><input id="orderSearch" type="search" placeholder="Search code, name or phone" aria-label="Search orders"></div>
-      <div id="orderList"></div>
-    </div>
+    </section>
 
-    <!-- MONEY -->
-    <div id="tab-money" hidden>
-      <div class="form-card" style="margin-bottom:var(--space-md)"><div class="actions" style="align-items:center">
-        <button class="tab" id="modeDay" aria-pressed="true">Day</button><button class="tab" id="modeMonth" aria-pressed="false">Month</button>
-        <input id="periodDay" type="date" aria-label="Choose day" style="font:inherit;padding:.5em .8em;border:3px solid var(--color-ink);border-radius:12px;background:var(--color-paper)">
-        <input id="periodMonth" type="month" aria-label="Choose month" hidden style="font:inherit;padding:.5em .8em;border:3px solid var(--color-ink);border-radius:12px;background:var(--color-paper)">
-      </div></div>
-      <div class="stats" id="moneyStats"></div>
-      <p class="notice" id="moneyNote" hidden style="margin-bottom:var(--space-md)"></p>
-      <div class="two-col" style="grid-template-columns:1fr 1fr;gap:var(--space-md);margin-bottom:var(--space-lg)">
-        <form class="form-card form-grid" id="openingForm"><h3 style="font-size:var(--text-md)">Starting bank balance</h3>
-          <label class="field">Amount in the bank now (BD)<input id="openAmt" type="number" step="0.001" min="0" required></label>
-          <button class="btn btn--sm" type="submit">Set starting balance</button><small id="openNote" class="muted"></small></form>
-        <form class="form-card form-grid" id="entryForm"><h3 style="font-size:var(--text-md)">Add an expense or extra income</h3>
-          <label class="field">Type<select id="entType"><option value="other_expense">Expense (money out)</option><option value="other_income">Extra income (money in)</option></select></label>
-          <label class="field">Amount (BD)<input id="entAmt" type="number" step="0.001" min="0.001" required></label>
-          <label class="field">What for<input id="entNote" required placeholder="e.g. Packaging bags"></label>
-          <button class="btn btn--sm" type="submit">Add</button></form>
+    <!-- PROMOS -->
+    <section data-view="promos" hidden id="p_promos">
+      <div class="top"><h1>Promo codes</h1></div>
+      <div class="cols cols--wide" style="margin-top:var(--space-lg)">
+        <div class="box"><div class="tbl-wrap"><table class="tbl" id="promoTable"></table></div></div>
+        <div class="box">
+          <div class="box__h"><h2>New promo code</h2></div>
+          <div class="field"><span>Code</span><div style="display:flex;gap:8px"><input class="input" id="pmCode" autocapitalize="characters" maxlength="20" placeholder="e.g. WELCOME10" style="flex:1"><button type="button" class="btn btn--ghost btn--sm" id="pmRand">Random</button></div></div>
+          <div class="field"><span>What it gives (tick one or more)</span>
+            <div class="pm-parts">
+              <div class="pm-part"><label class="check"><input type="checkbox" id="pmUsePct"><span><b>% off the whole order</b></span></label>
+                <div class="pm-body" hidden><label class="field">How much off (%)<input id="pmPct" type="number" min="1" max="100" step="1" value="10"></label></div></div>
+              <div class="pm-part"><label class="check"><input type="checkbox" id="pmUseFix"><span><b>BD off the whole order</b></span></label>
+                <div class="pm-body" hidden><label class="field">How much off (BD)<input id="pmFix" type="number" min="0.1" step="0.1" value="1"></label></div></div>
+              <div class="pm-part"><label class="check"><input type="checkbox" id="pmUseItem"><span><b>% off chosen items</b> (100 = free)</span></label>
+                <div class="pm-body" hidden><div id="pmDeals" style="display:grid;gap:10px"></div><button type="button" class="btn btn--ghost btn--sm" id="pmAddDeal" style="justify-self:start">Add another item deal</button></div></div>
+              <div class="pm-part"><label class="check"><input type="checkbox" id="pmUseGift"><span><b>Free gift items</b></span></label>
+                <div class="pm-body" hidden><div id="pmGifts" style="display:grid;gap:8px"></div><button type="button" class="btn btn--ghost btn--sm" id="pmAddGift" style="justify-self:start">Add another gift</button></div></div>
+            </div></div>
+          <input type="hidden" id="pmFor" value="">
+          <label class="check"><input type="checkbox" id="pmOnce"><span>Only once per phone number</span></label>
+          <div class="formgrid">
+            <label class="field">Orders over (BD)<input id="pmMin" type="number" min="0" step="0.5" placeholder="0"></label>
+            <label class="field">Max uses<input id="pmMax" type="number" min="1" step="1" placeholder="No limit"></label>
+            <label class="field full">Ends on<input id="pmEnd" type="date"></label>
+          </div>
+          <label class="field">Letter <small>shown to the customer when they use this code (optional)</small><textarea id="pmLetter" rows="4" maxlength="3000"></textarea></label>
+          <p class="note" id="pmPreview"></p>
+          <p class="err" id="pmErr" role="alert"></p>
+          <button class="btn btn--sm" id="pmBtn" style="justify-self:start">Add promo code</button>
+        </div>
       </div>
-      <h2 style="font-size:var(--text-lg)">Money record</h2>
-      <div class="form-card table-wrap" style="margin-top:var(--space-sm)"><table class="t" id="ledgerTable"></table></div>
-    </div>
-
-    <!-- RESTOCK -->
-    <div id="tab-restock" hidden>
-      <div class="notice blue" id="restockIntro" style="margin-bottom:var(--space-md)"></div>
-      <div class="form-card table-wrap"><table class="t" id="restockTable"></table></div>
-      <form class="form-card form-grid" id="restockForm" style="margin-top:var(--space-md);max-width:34rem">
-        <h3 style="font-size:var(--text-md)">Record the Temu order</h3>
-        <p class="stock-note" id="restockSummary"></p>
-        <label class="field">Total you paid (BD)<input id="rsTotal" type="number" step="0.001" min="0.001" required></label>
-        <label class="field">Note (optional)<input id="rsNote" placeholder="e.g. Temu order of 25 Oct"></label>
-        <button class="btn" id="rsBtn" type="submit">Record order and deduct from bank</button>
-      </form>
-      <h2 style="font-size:var(--text-lg);margin-top:var(--space-xl)">Temu orders on the way</h2>
-      <div id="onTheWay" style="margin-top:var(--space-sm)"></div>
-      <h2 style="font-size:var(--text-lg);margin-top:var(--space-xl)">Arrived</h2>
-      <div id="arrived" style="margin-top:var(--space-sm)"></div>
-    </div>
-
-    <!-- STOCK -->
-    <div id="tab-stock" hidden>
-      <p class="muted" style="margin-bottom:var(--space-md)">Everything about your products is here. Prices and costs are in fils (1000 fils = 1 BD). <b>Pre-order OK</b> lets customers order more than you have; the item then shows "Not available in Bahrain, +8-10 days". With it unticked, customers can only buy what is in stock.</p>
-      <div class="form-card table-wrap"><table class="t" id="stockTable"></table></div>
-
-      <h2 style="font-size:var(--text-lg);margin-top:var(--space-xl)">Add a product</h2>
-      <form class="form-card form-grid" id="addProduct" style="margin-top:var(--space-sm);max-width:36rem">
-        <label class="field">Name<input id="npName" required></label>
-        <label class="field">Category<select id="npCat"></select></label>
-        <label class="field">Selling price (fils)<input id="npPrice" type="number" min="0" required></label>
-        <label class="field">Your cost (fils)<input id="npCost" type="number" min="0" value="0"></label>
-        <label class="field">Stock<input id="npStock" type="number" min="0" value="0" required></label>
-        <label class="field">Description<input id="npDesc"></label>
-        <label class="field">Photo (optional)<input id="npFile" type="file" accept="image/*"></label>
-        <label class="check"><input type="checkbox" id="npPre" checked><span>Allow pre-orders when out of stock</span></label>
-        <button class="btn" type="submit">Add product</button>
-      </form>
-
-      <h2 style="font-size:var(--text-lg);margin-top:var(--space-xl)">Give away or write off stock</h2>
-      <p class="muted">Use this for samples to show people, gifts, or damaged items. It takes the items out of your stock and records the loss at your cost price. It shows in the Money tab.</p>
-      <form class="form-card form-grid" id="adjForm" style="margin-top:var(--space-sm);max-width:36rem">
-        <label class="field">Item<select id="adjProduct"></select></label>
-        <label class="field">How many<input id="adjQty" type="number" min="1" value="1" required></label>
-        <label class="field">Reason<select id="adjReason"><option value="sample">Sample to show people</option><option value="gift">Gift / giveaway</option><option value="damaged">Damaged or lost</option><option value="other">Other</option></select></label>
-        <label class="field">Note (optional)<input id="adjNote" placeholder="e.g. School fair table"></label>
-        <button class="btn" type="submit">Take out of stock</button>
-      </form>
-      <div class="form-card table-wrap" style="margin-top:var(--space-md)"><table class="t" id="adjTable"></table></div>
-    </div>
-
-    <!-- PROMO CODES -->
-    <div id="tab-promos" hidden>
-      <p class="muted" style="margin-bottom:var(--space-md)">Create a code for a person or group. Customers enter it at checkout. Discounts apply to the items, not to delivery. Use hard-to-guess codes.</p>
-      <form class="form-card form-grid" id="promoForm" style="max-width:36rem">
-        <h3 style="font-size:var(--text-md)">New promo code</h3>
-        <label class="field">Code (letters and numbers)<input id="pcCode" required maxlength="30" autocapitalize="characters" placeholder="e.g. SARA10"></label>
-        <label class="field">Discount type<select id="pcKind"><option value="percent">Percent off (%)</option><option value="fixed">Fixed amount off (BD)</option></select></label>
-        <label class="field"><span id="pcValueLabel">Percent</span><input id="pcValue" type="number" step="0.001" min="0.001" required></label>
-        <label class="field">Who is it for (note)<input id="pcNote" placeholder="e.g. Sara's class"></label>
-        <label class="field">Minimum order (BD, optional)<input id="pcMin" type="number" step="0.001" min="0"></label>
-        <label class="field">Maximum number of uses (optional)<input id="pcMax" type="number" min="1"></label>
-        <label class="field">Expires on (optional)<input id="pcExp" type="date"></label>
-        <button class="btn" type="submit">Create code</button>
-      </form>
-      <h2 style="font-size:var(--text-lg);margin-top:var(--space-xl)">Your codes</h2>
-      <div class="form-card table-wrap" style="margin-top:var(--space-sm)"><table class="t" id="promoTable"></table></div>
-    </div>
-
-    <!-- DELIVERY FEES (by block) -->
-    <div id="tab-zones" hidden>
-      <p class="muted" style="margin-bottom:var(--space-md)">Customers enter their block number at checkout and see the delivery fee for it. Once you add prices here, an order needs a block that has a price.</p>
-      <div class="form-card form-grid" style="max-width:44rem">
-        <h3 style="font-size:var(--text-md)">Get the prices from Parcel with Claude Cowork</h3>
-        <label class="field">My home address (where drivers pick up)<input id="homeAddr" placeholder="Building, road, block, area"></label>
-        <label class="field">Block numbers to price<textarea id="blockList" placeholder="e.g. 901-935, 1001, 1002"></textarea><small>Use commas and ranges like 901-935.</small></label>
-        <div class="actions"><button class="btn btn--blue btn--sm" id="p3Btn" type="button">Make the prompt</button><button class="btn btn--ghost btn--sm" id="p3Copy" type="button" hidden>Copy prompt</button></div>
-        <textarea id="p3Text" rows="12" hidden readonly></textarea>
-      </div>
-      <form class="form-card form-grid" id="importForm" style="margin-top:var(--space-md);max-width:44rem">
-        <h3 style="font-size:var(--text-md)">Import prices</h3>
-        <label class="field">One line per block: block, price in BD<textarea id="importText" rows="6" placeholder="929, 1.200&#10;932, 1.500"></textarea></label>
-        <button class="btn btn--sm" type="submit">Import</button>
-      </form>
-      <form class="form-card form-grid" id="blockForm" style="margin-top:var(--space-md);max-width:30rem">
-        <h3 style="font-size:var(--text-md)">Add or change one block</h3>
-        <label class="field">Block number<input id="nbBlock" type="number" min="1" max="9999" required></label>
-        <label class="field">Delivery fee (BD)<input id="nbFee" type="number" step="0.001" min="0" required></label>
-        <button class="btn btn--sm" type="submit">Save</button>
-      </form>
-      <h2 style="font-size:var(--text-lg);margin-top:var(--space-xl)">Block prices <span class="muted" id="blockCount"></span></h2>
-      <div class="field" style="max-width:16rem;margin-block:var(--space-sm)"><input id="blockSearch" type="search" placeholder="Search a block" aria-label="Search blocks"></div>
-      <div class="form-card table-wrap"><table class="t" id="blockTable"></table></div>
-    </div>
+    </section>
 
     <!-- REVIEWS -->
-    <div id="tab-reviews" hidden><div id="reviewAdmin"></div></div>
+    <section data-view="reviews" hidden>
+      <div class="top"><h1>Reviews</h1><span class="muted">Only paying customers can review. Hide any review you don't want on the shop.</span></div>
+      <div class="tbl-wrap" style="margin-top:var(--space-lg)"><table class="tbl"><thead><tr><th>Product</th><th>Stars</th><th>Review</th><th>By</th><th>Shown</th><th></th></tr></thead><tbody id="rList"></tbody></table></div>
+    </section>
 
-    <!-- VISITORS -->
-    <div id="tab-visitors" hidden>
-      <div class="stats" id="vStats"></div>
-      <div class="form-card"><h2 style="font-size:var(--text-lg)">Last 14 days</h2><div class="bars" id="vDays"></div>
-        <h2 style="font-size:var(--text-lg);margin-top:var(--space-lg)">Devices</h2><div class="bars" id="vDevices"></div></div>
-    </div>
-
-    <!-- CUSTOMER DATA -->
-    <div id="tab-data" hidden>
-      <div class="form-card" style="max-width:40rem;display:grid;gap:var(--space-md)">
-        <h2 style="font-size:var(--text-lg)">Delete customer details after 3 months</h2>
-        <p>For privacy, customer names, phone numbers, emails, addresses, block numbers and notes are wiped from finished (delivered or cancelled) orders that are older than 3 months. Your money record, totals and items are kept, so profit history stays correct. Old visit counts are deleted too.</p>
-        <p class="notice blue">Waiting to be cleaned right now: <b id="purgeCount">0</b> orders.</p>
-        <div class="actions"><button class="btn btn--danger" id="purgeBtn">Delete old customer details now</button></div>
-        <p class="stock-note">If Supabase's pg_cron is switched on, this also runs by itself every Sunday at 03:00.</p>
+    <!-- ANALYTICS -->
+    <section data-view="analytics" hidden>
+      <div class="top"><h1>Visitors</h1><div class="seg" id="range2" role="group" aria-label="Time range"><button data-d="1">Today</button><button data-d="7">7 days</button><button data-d="30" aria-pressed="true">30 days</button><button data-d="90">90 days</button></div></div>
+      <div class="kpis" id="aK" style="margin-top:var(--space-lg)"></div>
+      <div class="box" style="margin-top:var(--space-lg)"><div class="box__h"><h2>Unique visitors per day</h2></div><div class="chart" id="cVis2"></div></div>
+      <div class="cols" style="margin-top:var(--space-lg)">
+        <div class="box"><div class="box__h"><h2>Most viewed products</h2><span>views · added to cart</span></div><div class="hbars" id="aViews"></div></div>
+        <div class="box"><div class="box__h"><h2>What people searched</h2></div><div class="hbars" id="aSearch"></div></div>
       </div>
-    </div>
-  </section>
+      <div class="cols" style="margin-top:var(--space-lg)">
+        <div class="box"><div class="box__h"><h2>Where visitors came from</h2></div><div class="hbars" id="aRef"></div></div>
+        <div class="box"><div class="box__h"><h2>Devices</h2></div><div class="hbars" id="aDev"></div><div class="box__h" style="margin-top:var(--space-sm)"><h2>Busiest hours</h2><span>Bahrain time</span></div><div class="chart" id="cHour"></div></div>
+      </div>
+    </section>
+
+    <!-- CHATS -->
+    <section data-view="chats" hidden>
+      <div class="top"><h1>AI assistant</h1><span class="muted" id="chatSum"></span></div>
+      <div class="box" style="margin-top:var(--space-lg)"><div id="chatList"></div></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section data-view="settings" hidden>
+      <div class="top"><h1>Settings</h1></div>
+      <div class="cols" style="margin-top:var(--space-lg)">
+        <div class="box">
+          <div class="box__h"><h2>Shop</h2></div>
+          <label class="check"><input type="checkbox" id="sOpen"><span><b>Online orders open</b></span></label>
+          <label class="field">IBAN for Benefit payments<input id="sIban" autocapitalize="characters"></label>
+          <label class="field">Account holder name <small>optional</small><input id="sAcc"></label>
+          <div class="formgrid">
+            <label class="field">Most of one item per order<input id="sMax" type="number" min="1" max="100"></label>
+            <label class="field">Minutes to pay<input id="sHold" type="number" min="5" max="120"></label>
+          </div>
+          <p class="err" id="sErr" role="alert"></p>
+          <button class="btn btn--sm" id="sBtn" style="justify-self:start">Save settings</button>
+        </div>
+        <div class="box">
+          <div class="box__h"><h2>Test the payment checker</h2></div>
+          <p class="muted" style="font-size:var(--text-sm);margin:0">Upload any BenefitPay screenshot to see what the AI reads. Nothing is saved.</p>
+          <div class="formgrid"><label class="field">Expected amount (BD)<input id="tAmt" type="number" step="0.1" value="1"></label><label class="field">Screenshot<input id="tFile" type="file" accept="image/*"></label></div>
+          <button class="btn btn--ghost btn--sm" id="tBtn" style="justify-self:start">Check screenshot</button>
+          <pre id="tOut" class="note" style="white-space:pre-wrap;margin:0;max-height:260px;overflow:auto" hidden></pre>
+          <div class="box__h" style="margin-top:var(--space-md)"><h2>Change password</h2></div>
+          <label class="field">New password<input id="pw1" type="password" autocomplete="new-password"></label>
+          <p class="err" id="pwErr" role="alert"></p>
+          <button class="btn btn--ghost btn--sm" id="pwBtn" style="justify-self:start">Change password</button>
+        </div>
+      </div>
+    </section>
+  </main>
 </div>
-<div class="toast" id="toast" role="status" hidden></div>
+
+<!-- side drawer for an order / product -->
+<div class="scrim" id="scrim"></div>
+<aside class="sheet sheet--side" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drT" style="width:min(520px,100vw)">
+  <div class="sheet__head"><h2 id="drT" style="font-size:var(--text-lg)"></h2><button class="icon-btn" id="drX" aria-label="Close">✕</button></div>
+  <div class="sheet__body dr" id="drB"></div>
+</aside>
+
+<dialog class="dlg" id="pmLetterDlg"><form method="dialog">
+  <h2 id="pmLetterTitle" style="font-size:var(--text-lg)">Letter</h2>
+  <textarea class="input" id="pmLetterText" rows="10" maxlength="3000"></textarea>
+  <p class="muted" style="margin:0;text-align:right;font-size:var(--text-xs)"><span id="pmLetterCount">0</span> / 3000</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn--ghost btn--sm" value="cancel">Cancel</button><button class="btn btn--sm" value="save">Save letter</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="admin-emails.js"></script>
 <script src="admin.js"></script>
-<script src="admin-money.js"></script>
-<script src="admin-more.js"></script>
 </body>
 </html>
