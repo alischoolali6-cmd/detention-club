@@ -2,7 +2,7 @@
 alter table po_products add column if not exists variant_label text;
 alter table po_products add column if not exists variants jsonb not null default '[]'::jsonb;
 
--- stock from the count (Teacher Stick not in the count, left as it is)
+-- stock from the count
 update po_products set variant_label = 'Size',   variants = '[{"name":"Normal","stock":39},{"name":"Big","stock":1}]'::jsonb, stock = 40 where id = 5;   -- Butter
 update po_products set variant_label = 'Colour', variants = '[{"name":"Pink","stock":5},{"name":"Dark pink","stock":5},{"name":"Light pink","stock":1},{"name":"Orange","stock":6},{"name":"Red","stock":4},{"name":"Purple","stock":4}]'::jsonb, stock = 25 where id = 10; -- Phone cup
 update po_products set stock = 8  where id = 4;   -- Banana (1 + 7)
@@ -11,7 +11,7 @@ update po_products set stock = 6  where id = 7;   -- Peanut
 update po_products set stock = 51 where id = 3;   -- Watermelon
 update po_products set stock = 8  where id = 6;   -- Carrot
 update po_products set stock = 15 where id = 2;   -- Yellow Cheese
-update po_products set stock = 0  where id in (1, 8, 9, 11);  -- Mini Cube, Chocolate, Spinner, Megaphone
+update po_products set stock = 0  where id in (1, 8, 9, 11, 13);  -- Mini Cube, Chocolate, Spinner, Megaphone, Teacher Stick
 
 -- paid orders take stock off the product AND off the chosen colour / size
 create or replace function po_take_stock() returns trigger language plpgsql security definer set search_path = public as $$
