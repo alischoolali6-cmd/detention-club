@@ -92,6 +92,7 @@
     return true;
   }
   function lines() { return Object.keys(cart).map(function (k) { var p = byId(k); return p ? { id: p.id, p: p, qty: cart[k] } : null; }).filter(Boolean); }
+  function minOrder() { return (store && store.min_order_fils) || 2000; }
   function count() { return Object.keys(cart).reduce(function (a, k) { return a + cart[k]; }, 0); }
   function subtotal() { return lines().reduce(function (a, l) { return a + l.p.price_fils * l.qty; }, 0); }
   function clearCart() { cart = {}; saveCart(); }
@@ -171,12 +172,12 @@
       '<div class="pv__info"><span class="pv__cat">' + esc(catName(p.category)) + (isBest(p) ? ' <span class="best-tag">Best seller</span>' : "") + "</span>" +
       '<h2 id="pvTitle">' + esc(p.name) + '</h2><div class="card__meta">' + stars(p.rating, p.reviews) + (p.sold >= 5 ? '<span>· ' + p.sold + " sold</span>" : "") + "</div>" +
       '<div class="pv__price">' + bd(p.price_fils) + "</div>" +
-      (p.description ? '<p class="pv__desc">' + esc(p.description) + "</p>" : "") +
-      (feats.length ? '<ul style="margin:0;padding-left:1.1rem;color:var(--color-ink-2)">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") +
-      '<dl class="specs">' + specs.map(function (s) { return "<dt>" + esc(s[0]) + "</dt><dd>" + esc(s[1]) + "</dd>"; }).join("") + "</dl>" +
       (max > 0 ? '<div class="pv__buy"><div class="qty" aria-label="Quantity"><button data-q="-1" aria-label="Less">−</button><output id="pvQ">1</output><button data-q="1" aria-label="More">+</button></div>' +
         '<button class="btn btn--accent" data-add data-autofocus>' + ICON.bag + " Add to cart</button></div>"
         : '<button class="btn btn--block" disabled>Sold out</button>') +
+      (p.description ? '<p class="pv__desc">' + esc(p.description) + "</p>" : "") +
+      (feats.length ? '<ul style="margin:0;padding-left:1.1rem;color:var(--color-ink-2)">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") +
+      '<dl class="specs">' + specs.map(function (s) { return "<dt>" + esc(s[0]) + "</dt><dd>" + esc(s[1]) + "</dd>"; }).join("") + "</dl>" +
       '<div class="pv__assure"><span><b>Delivery to your door</b> in ' + esc((store && store.delivery_days) || "1 to 2 days") + (fee != null ? ", from " + bd(fee) + " depending on your block" : ", fee depends on your block") + ".</span>" +
       "<span><b>Pay with Benefit.</b> Upload your payment screenshot and our AI confirms it in seconds.</span></div>" +
       '<section class="reviews" aria-label="Reviews"><h3>Reviews <button class="link" data-write>Write a review</button></h3><form id="rvForm" hidden style="display:grid;gap:10px"></form><div id="rvList"><div class="skel" style="aspect-ratio:auto;height:48px"></div></div></section>' +
@@ -255,7 +256,7 @@
       }).join("") + "</div>" : '<div class="empty" style="margin:24px">Your cart is empty.<br><button class="link" data-close style="margin-top:8px">Keep shopping</button></div>') + "</div>" +
       (ls.length ? '<div class="sheet__foot"><div class="sum"><div><span>Items</span><span>' + bd(sub) + "</span></div><div><span>Delivery</span><span>" + (free && sub >= free ? "Free" : "By your block, at checkout") + "</span></div></div>" +
         (free && sub < free ? '<p class="muted" style="font-size:var(--text-sm)">Add ' + bd(free - sub) + " more for free delivery.</p>" : "") +
-        '<a class="btn btn--accent btn--block" href="checkout.html">Checkout · ' + bd(sub) + '</a><button class="btn btn--ghost btn--block" data-close>Keep shopping</button></div>' : "");
+        (sub < minOrder() ? '<p class="min-note">Minimum order is ' + bd(minOrder()) + '. Add ' + bd(minOrder() - sub) + ' more to check out.</p><button class="btn btn--accent btn--block" disabled>Checkout · ' + bd(sub) + '</button>' : '<a class="btn btn--accent btn--block" href="checkout.html">Checkout · ' + bd(sub) + '</a>') + '<button class="btn btn--ghost btn--block" data-close>Keep shopping</button></div>' : "");
   }
 
   /* ---------- AI assistant ---------- */
@@ -309,7 +310,7 @@
     hash();
   }
 
-  window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, toast: toast, track: track, vid: vid,
+  window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, minOrder: minOrder, toast: toast, track: track, vid: vid,
     onStore: onStore, fresh: fresh, get store() { return store; }, products: products, byId: byId, maxQty: maxQty,
     cart: { add: addToCart, set: setQty, lines: lines, count: count, subtotal: subtotal, clear: clearCart, onChange: function (f) { cartFns.push(f); }, get raw() { return cart; } },
     openProduct: openProduct, openCart: openCart, closeSheet: closeSheet, boot: boot, INSTAGRAM: INSTAGRAM, EMAIL: EMAIL };

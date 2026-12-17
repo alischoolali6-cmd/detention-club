@@ -14,14 +14,13 @@
 <header id="bar"></header>
 
 <main>
-  <section class="hero">
+  <section class="hero hero--solo">
     <div class="wrap hero__grid">
       <div class="hero__text">
         <h1>Squeeze it. <span>Spin it.</span> Love it.</h1>
         <p class="hero__lede">Squishies, fidgets and party toys from Detention Club, a small shop run by a student in Bahrain. Delivered to your door in 1 to 2 days.</p>
         <div class="hero__cta"><a class="btn btn--accent btn--lg" href="shop.html">Shop all toys</a><a class="btn btn--ghost btn--lg" href="track.html">Track an order</a></div>
       </div>
-      <a class="spot" id="spot" href="shop.html"><div class="skel" style="border-radius:0;aspect-ratio:auto;height:100%"></div></a>
     </div>
   </section>
 
@@ -80,11 +79,6 @@
   var inStock = function (p) { return !(p.stock != null && p.stock <= 0); };
   function bests() { return DC.products().filter(function (p) { return inStock(p) && DC.isBest(p); }).sort(function (a, b) { return (b.sold - a.sold) || (a.sort || 0) - (b.sort || 0); }); }
 
-  function drawSpot() {
-    var p = bests()[0] || DC.products().filter(inStock)[0]; if (!p) return;
-    var el = $("spot"); el.href = "shop.html#p-" + p.id; el.setAttribute("aria-label", "Best seller: " + p.name + ", " + bd(p.price_fils));
-    el.innerHTML = (DC.isBest(p) ? '<span class="spot__sticker" aria-hidden="true">Best<br>seller</span>' : "") + '<img src="' + esc(p.image) + '" alt="" fetchpriority="high"><div class="spot__foot"><div><b>' + esc(p.name) + "</b><span>" + esc(DC.catName(p.category)) + '</span></div><span class="spot__price">' + bd(p.price_fils) + "</span></div>";
-  }
   function drawBubbles() {
     var ps = DC.products(), cats = [];
     ps.forEach(function (p) { if (cats.indexOf(p.category) < 0) cats.push(p.category); });
@@ -94,7 +88,7 @@
     }).join("");
   }
   function drawMore() {
-    var all = DC.products(), ps = all.filter(inStock).slice(0, 8);
+    var all = DC.products(), ps = all.filter(inStock).sort(function (a, b) { return DC.isBest(b) - DC.isBest(a); }).slice(0, 8);
     $("moreBtn").textContent = "See all " + all.length + " toys";
     $("moreGrid").innerHTML = ps.map(function (p) {
       return '<a class="card" href="shop.html#p-' + p.id + '" style="text-decoration:none"><span class="card__img"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy"></span><span class="card__body"><span class="card__name">' + esc(p.name) + '</span><span class="price">' + bd(p.price_fils) + "</span></span></a>";
@@ -112,7 +106,7 @@
     }).join("");
   }
   var painted = false;
-  DC.onStore(function (s) { drawSpot(); drawBubbles(); drawMore(); drawFacts(s); painted = true; });
+  DC.onStore(function (s) { drawBubbles(); drawMore(); drawFacts(s); painted = true; });
   DC.fresh.then(function (s) { if (!s && !painted) $("moreGrid").innerHTML = '<div class="empty" style="grid-column:1/-1">We couldn\'t load the toys. Check your internet and refresh the page.</div>'; });
   window.DCShop = { setCat: function (c) { location.href = "shop.html#cat=" + encodeURIComponent(c); } };
 })();

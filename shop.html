@@ -86,7 +86,17 @@
       .map(function (c) { return '<button class="chip" data-cat="' + esc(c[0]) + '" aria-pressed="' + (cat === c[0]) + '">' + esc(c[1]) + "<small>" + c[2] + "</small></button>"; }).join("");
   }
   DC.onStore(function () { drawChips(); drawGrid(); painted = true; });
-  DC.cart.onChange(function () { if (painted) drawGrid(); });
+  // only touch the add buttons when the cart changes, so photos are not reloaded
+  function syncAdds() {
+    var raw = DC.cart.raw;
+    [].forEach.call(document.querySelectorAll("#grid [data-add]"), function (b) {
+      var n = raw[b.dataset.add] || 0, on = n > 0;
+      if (b.classList.contains("is-done") === on && b.dataset.n == n) return;
+      b.dataset.n = n; b.classList.toggle("is-done", on);
+      b.innerHTML = on ? DC.ICON.check + " " + n + " in cart" : DC.ICON.plus + " Add";
+    });
+  }
+  DC.cart.onChange(function () { if (painted) syncAdds(); });
   DC.fresh.then(function (s) { if (!s && !painted) $("grid").innerHTML = '<div class="empty" style="grid-column:1/-1">We couldn\'t load the shop. Check your internet and refresh the page.</div>'; });
 
   document.addEventListener("click", function (e) {

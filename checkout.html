@@ -189,6 +189,7 @@
   function valid() {
     F.forEach(function (k) { $(k).removeAttribute("aria-invalid"); }); $("err").textContent = "";
     if (!lines().length) { $("err").textContent = "Your cart is empty."; return false; }
+    if (goods() < DC.minOrder()) { $("err").innerHTML = "The minimum order is " + bd(DC.minOrder()) + ". Add " + bd(DC.minOrder() - goods()) + ' more. <a class="link" href="shop.html">Add more toys</a>'; return false; }
     if ($("fName").value.trim().split(/\s+/).length < 2) return invalid("fName", "Please enter your first and last name.");
     if ($("fPhone").value.replace(/[^0-9]/g, "").length < 8) return invalid("fPhone", "Please enter your phone number (8 digits).");
     if (block() == null) return invalid("fBlock", "Please enter your block number.");
