@@ -594,3 +594,4 @@ body.adm-body h1, body.adm-body h2 { font-family: var(--font-body); text-transfo
 .saleband__btn { background: var(--white); color: var(--color-ink); border-color: var(--white); white-space: nowrap; }
 .saleband__btn:hover { background: var(--color-veil); }
 .saleband__btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.more-cta { display: flex; justify-content: center; margin-top: var(--space-xl); }
