@@ -28,22 +28,27 @@ async function storeFacts(): Promise<string> {
   const { data: s } = await db.rpc("po_store");
   const p = (s?.products || []) as any[];
   const lines = p.map((x) => {
-    const stock = x.stock == null ? "in stock" : x.stock === 0 ? "SOLD OUT" : x.stock <= 5 ? `only ${x.stock} left` : "in stock";
+    const stock = x.stock == null ? "in stock" : x.stock === 0 ? "SOLD OUT" : `${x.stock} left`;
+    const opts = Array.isArray(x.variants) && x.variants.length ? `${(x.variant_label || "option").toLowerCase()}s: ` + x.variants.map((v: any) => `${v.name} (${v.stock === 0 ? "sold out" : v.stock + " left"})`).join(", ") : "";
+    const was = x.was_fils && x.was_fils > x.price_fils ? ` (sale, was ${bd(x.was_fils)})` : "";
     const extra = [x.quality && `quality: ${x.quality}`, x.material && `material: ${x.material}`, x.size && `size: ${x.size}`,
       x.reviews ? `rated ${x.rating}/5 from ${x.reviews} review(s)` : "no reviews yet"].filter(Boolean).join("; ");
-    return `- id ${x.id} | ${x.name} | ${bd(x.price_fils)} | ${CATS[x.category] || x.category} | ${stock} | ${x.description || ""} | ${extra}`;
+    return `- id ${x.id} | ${x.name} | ${bd(x.price_fils)}${was} | ${CATS[x.category] || x.category} | ${stock}${opts ? " | " + opts : ""} | ${x.description || ""} | ${extra}`;
   });
   const fee = s?.delivery_default_fils;
   const text = [
     "PRODUCTS (only these exist; prices in Bahraini Dinar, 1 BD = 1000 fils):", ...lines, "",
     "DELIVERY:",
-    `- Delivery only (no pick-up). Anywhere we deliver in Bahrain, in ${s?.delivery_days || "1 to 2 days"}.`,
+    `- We deliver anywhere we cover in Bahrain, in ${s?.delivery_days || "1 to 2 days"}. Pick-up is only for friends who have a private pickup code (never reveal or guess any code).`,
     `- The fee depends on the customer's block number and is shown at checkout as soon as they type their block.` + (fee != null ? ` Most blocks: ${bd(fee)}.` : ""),
     s?.free_delivery_over_fils ? `- Free delivery when the items cost ${bd(s.free_delivery_over_fils)} or more.` : "- There is no free-delivery offer right now.",
     "", "PAYMENT:",
-    "- Benefit (BenefitPay transfer to our IBAN) only. No cash, no cards.",
-    "- At checkout the customer presses 'I'm ready to pay', sends the exact total (or more) by BenefitPay, then uploads a screenshot of the payment from the BenefitPay Transactions tab. An AI checks the screenshot in seconds and confirms the order.",
-    `- They have ${s?.hold_minutes || 30} minutes to pay after saving the order. Paying less than the total is not accepted.`,
+    s?.cash_ok ? "- Two ways: BenefitPay, or cash on delivery (pay the driver when it arrives). No cards." : "- BenefitPay only. No cash, no cards.",
+    "- BenefitPay: at checkout the customer presses 'I'm ready to pay', sends the exact total (or more) by BenefitPay, then uploads a screenshot of the payment from the BenefitPay Transactions tab. An AI checks the screenshot in seconds and confirms the order.",
+    `- With BenefitPay they have ${s?.hold_minutes || 30} minutes to pay after saving the order. Paying less than the total is not accepted.`,
+    "- Minimum order: 2.000 BD of items.",
+    "- Right after ordering, the customer gets an order confirmation email. They get another email when the order is on the way (or ready to collect), and a thank-you email after it arrives.",
+    "- Everything left is on sale (National Day sale) while stock lasts.",
     "", "OTHER:",
     "- Customers track their order on the Track order page with their order code (starts with DC-) and phone number.",
     "- Reviews can only be written by people who bought the item (order code + phone).",
