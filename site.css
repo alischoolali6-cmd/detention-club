@@ -608,3 +608,7 @@ body.adm-body h1, body.adm-body h2 { font-family: var(--font-body); text-transfo
 .opt[aria-checked="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
 .opt:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .opt:disabled { cursor: not-allowed; color: var(--color-ink-3); text-decoration: line-through; }
+
+/* friends pickup code (checkout) */
+.pickup { display: grid; gap: var(--space-sm); font-size: var(--text-sm); }
+.pickup .phone-row { max-width: 360px; grid-template-columns: minmax(0, 1fr) auto; }

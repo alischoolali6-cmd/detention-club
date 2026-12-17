@@ -39,13 +39,20 @@
       if (r.error) { $("tErr").textContent = "We couldn't reach the shop. Check your internet and try again."; return; }
       if (!o) { $("res").hidden = true; $("tErr").textContent = "We couldn't find an order with that code and phone number."; return; }
       var st = o.status, bad = st === "cancelled" || st === "expired";
-      var steps = [["Order placed", o.created_at, true], ["Paid", o.paid_at, o.paid], ["Out for delivery", o.out_at, st === "out_for_delivery" || st === "delivered"], ["Delivered", o.delivered_at, st === "delivered"]];
-      var label = { pending_payment: "Waiting for payment", paid: "Paid, we're preparing it", out_for_delivery: "On the way to you", delivered: "Delivered", cancelled: "Cancelled", expired: "Not paid in time" }[st] || st;
+      var cash = o.pay_method === "cash", pk = !!o.pickup, ready = !!o.ready_at || st === "out_for_delivery" || st === "delivered";
+      var steps = [["Order placed", o.created_at, true]];
+      if (!cash) steps.push(["Paid", o.paid_at, o.paid]);
+      steps.push(["Being prepared", null, o.paid || cash], [pk ? "Ready to collect" : "Ready", o.ready_at, ready]);
+      if (!pk) steps.push(["Out for delivery", o.out_at, st === "out_for_delivery" || st === "delivered"]);
+      steps.push([pk ? "Collected" : "Delivered", o.delivered_at, st === "delivered"]);
+      var label = st === "delivered" ? (pk ? "Collected" : "Delivered") : st === "out_for_delivery" ? "On the way to you" :
+        (st === "paid" || (cash && st === "pending_payment")) ? (ready ? (pk ? "Ready to collect" : "Ready, booking the driver") : "We're preparing your order") :
+        ({ pending_payment: "Waiting for payment", cancelled: "Cancelled", expired: "Not paid in time" }[st] || st);
       $("res").innerHTML = '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2>' + esc(label) + '</h2><span class="mono">' + esc(o.code) + "</span></div>" +
         (bad ? '<p class="muted">This order was not paid, so it will not be delivered. You can order again from the shop.</p>' :
           '<ol class="timeline timeline-wrap">' + steps.map(function (s) { return '<li class="' + (s[2] ? "is-done" : "") + '">' + s[0] + (s[2] && s[1] ? "<small>" + when(s[1]) + "</small>" : "") + "</li>"; }).join("") + "</ol>") +
         '<div class="sum">' + (o.items || []).map(function (l) { return "<div><span>" + esc(l.qty + " × " + l.name) + (l.free ? " (gift)" : "") + "</span><span>" + (l.free ? "Free" : bd(l.price_fils * l.qty)) + "</span></div>"; }).join("") +
-        "<div><span>Delivery (block " + esc(o.block || "") + ")</span><span>" + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" +
+        (pk ? "<div><span>Pickup</span><span>" : "<div><span>Delivery (block " + esc(o.block || "") + ")</span><span>") + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" +
         '<div class="sum__total"><span>Total</span><span>' + bd(o.amount_fils) + "</span></div></div>" +
         (o.paid ? '<p class="muted" style="font-size:var(--text-sm)">Enjoying your toys? Open any product in the shop and press <b>Write a review</b> with this code.</p>' : "");
       $("res").hidden = false;

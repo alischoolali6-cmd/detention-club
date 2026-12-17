@@ -22,10 +22,12 @@
         <div class="field"><span>Phone number <small>(we message you before delivery)</small></span>
           <div class="phone-row"><select id="fCC" aria-label="Country code"><option>+973</option><option>+966</option><option>+971</option><option>+965</option><option>+974</option><option>+968</option></select>
           <input id="fPhone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="15" placeholder="3XXX XXXX" aria-label="Phone number"></div></div>
+        <label class="field"><span>Email <small>(we send your order confirmation here)</small></span><input id="fEmail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@example.com"></label>
       </section>
 
       <section class="panel" id="pAddr" aria-labelledby="hAddr">
         <h2 id="hAddr"><span class="mono">02</span> Delivery address</h2>
+        <div id="addrFields" style="display:grid;gap:var(--space-md)">
         <div class="row3">
           <label class="field">Block<input id="fBlock" inputmode="numeric" maxlength="4" placeholder="e.g. 912" autocomplete="off"></label>
           <label class="field">Road<input id="fRoad" maxlength="20" placeholder="e.g. 2345"></label>
@@ -36,7 +38,16 @@
           <label class="field"><span>Area <small>(optional)</small></span><input id="fArea" maxlength="60" placeholder="e.g. Riffa"></label>
         </div>
         <label class="field"><span>Note for the driver <small>(optional)</small></span><input id="fNote" maxlength="300" placeholder="e.g. Grey gate, call when outside"></label>
+        </div>
         <p class="fee-note" id="feeNote" role="status">Type your block number to see the delivery fee.</p>
+        <div class="pickup" id="pickBox">
+          <button type="button" class="link" id="pickOpen" aria-expanded="false" aria-controls="pickForm">Collecting it from us? Use a pickup code</button>
+          <div id="pickForm" hidden>
+            <div class="phone-row"><input id="pickIn" maxlength="20" autocomplete="off" aria-label="Pickup code" placeholder="Pickup code"><button type="button" class="btn btn--ghost btn--sm" id="pickBtn">Apply</button></div>
+            <p class="err" id="pickErr" role="alert"></p>
+          </div>
+          <p id="pickOn" hidden><b>Pickup · no delivery.</b> We'll message you when your order is ready to collect. <button type="button" class="link" id="pickRm">Deliver instead</button></p>
+        </div>
       </section>
 
       <section class="panel" id="pPay" aria-labelledby="hPay">
@@ -107,11 +118,11 @@
   "use strict";
   var $ = function (id) { return document.getElementById(id); }, esc = DC.esc, bd = DC.bd;
   var HOLD = "dc_hold2", ME = "dc_me2";
-  var promo = null, hold = null, shot = null, busy = false, timer = null;
+  var promo = null, pickup = null, hold = null, shot = null, busy = false, timer = null;
   DC.boot("checkout"); DC.track("checkout");
 
   /* ---------- saved details ---------- */
-  var F = ["fName", "fCC", "fPhone", "fBlock", "fRoad", "fHouse", "fFlat", "fArea", "fNote"];
+  var F = ["fName", "fCC", "fPhone", "fEmail", "fBlock", "fRoad", "fHouse", "fFlat", "fArea", "fNote"];
   try { var me = JSON.parse(localStorage.getItem(ME) || "{}"); F.forEach(function (k) { if (me[k]) $(k).value = me[k]; }); } catch (e) {}
   function saveMe() { var m = {}; F.forEach(function (k) { m[k] = $(k).value; }); try { localStorage.setItem(ME, JSON.stringify(m)); } catch (e) {} }
   F.forEach(function (k) { $(k).addEventListener("input", saveMe); });
@@ -123,6 +134,7 @@
   function cashOff() { return promo ? Math.max(0, (promo.discount_fils || 0) - giftVal()) : 0; }
   function block() { var n = parseInt(($("fBlock").value || "").replace(/[^0-9]/g, ""), 10); return n >= 1 && n <= 9999 ? n : null; }
   function fee() {   // same rule as the database (po_delivery_fee)
+    if (pickup) return 0;
     var s = DC.store, b = block(); if (!s || b == null) return undefined;
     var bl = (s.blocks || {})[String(b)];
     if (bl === -1) return null;
@@ -134,7 +146,7 @@
 
   function drawFee() {
     var f = fee(), n = $("feeNote"), s = DC.store || {};
-    n.className = "fee-note";
+    n.className = "fee-note"; n.hidden = !!pickup;
     if (f === undefined) n.textContent = "Type your block number to see the delivery fee.";
     else if (f === null) { n.className += " is-bad"; n.textContent = "Sorry, we don't deliver to block " + block() + " yet. Message us on Instagram and we'll try to help."; }
     else { n.className += " is-ok"; n.textContent = f === 0 ? "Free delivery to block " + block() + "." : "Delivery to block " + block() + ": " + bd(f) + " · arrives in " + (s.delivery_days || "1 to 2 days") + "."; }
@@ -154,7 +166,7 @@
     var items = hold ? hold.items.filter(function (l) { return !l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0) : goods();
     $("sumTotals").innerHTML = ls.length ? '<div><span>Items</span><span>' + bd(items) + "</span></div>" +
       (off ? '<div class="sum__save"><span>Promo ' + esc(hold ? hold.promo || "" : promo.code) + "</span><span>−" + bd(off) + "</span></div>" : "") +
-      "<div><span>Delivery</span><span>" + (f === undefined ? "Enter your block" : f === null ? "Not available" : f === 0 ? "Free" : bd(f)) + "</span></div>" +
+      "<div><span>" + (pickup && !hold ? "Pickup" : "Delivery") + "</span><span>" + (f === undefined ? "Enter your block" : f === null ? "Not available" : f === 0 ? "Free" : bd(f)) + "</span></div>" +
       '<div class="sum__total"><span>Total</span><span>' + bd(hold ? hold.amount_fils : total()) + "</span></div>" : "";
     $("editCart").hidden = !!hold;
   }
@@ -190,6 +202,28 @@
   $("promoIn").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); checkPromo(this.value); } });
   $("promoRm").addEventListener("click", function () { promo = null; $("promoIn").value = ""; showPromo(); redraw(); });
 
+  /* ---------- friends pickup code ---------- */
+  var PICK = "31398fe327f456";   // start of the code's fingerprint; the database checks the full code
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+  function showPick() {
+    $("addrFields").hidden = !!pickup; $("pickOn").hidden = !pickup; $("pickOpen").hidden = !!pickup;
+    if (pickup) $("pickForm").hidden = true;
+    $("hAddr").innerHTML = '<span class="mono">02</span> ' + (pickup ? "Pickup" : "Delivery address"); redraw();
+  }
+  $("pickOpen").addEventListener("click", function () { var f = $("pickForm"); f.hidden = !f.hidden; this.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) $("pickIn").focus(); });
+  function applyPick() {
+    var c = $("pickIn").value.trim().toUpperCase(); $("pickErr").textContent = "";
+    if (!c) return;
+    if (!(window.crypto && crypto.subtle)) { pickup = c; showPick(); return; }
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(c)).then(function (h) {
+      if (hex(h).indexOf(PICK) !== 0) { $("pickErr").textContent = "That pickup code is not right."; return; }
+      pickup = c; showPick(); DC.toast("Pickup selected · no delivery fee");
+    });
+  }
+  $("pickBtn").addEventListener("click", applyPick);
+  $("pickIn").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyPick(); } });
+  $("pickRm").addEventListener("click", function () { pickup = null; $("pickIn").value = ""; showPick(); });
+
   /* ---------- validate ---------- */
   function invalid(id, msg) { $(id).setAttribute("aria-invalid", "true"); $(id).focus(); $("err").textContent = msg; return false; }
   function valid() {
@@ -198,6 +232,8 @@
     if (goods() < DC.minOrder()) { $("err").innerHTML = "The minimum order is " + bd(DC.minOrder()) + ". Add " + bd(DC.minOrder() - goods()) + ' more. <a class="link" href="shop.html">Add more toys</a>'; return false; }
     if ($("fName").value.trim().split(/\s+/).length < 2) return invalid("fName", "Please enter your first and last name.");
     if ($("fPhone").value.replace(/[^0-9]/g, "").length < 8) return invalid("fPhone", "Please enter your phone number (8 digits).");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("fEmail").value.trim())) return invalid("fEmail", "Please enter your email so we can send your order confirmation.");
+    if (pickup) return true;
     if (block() == null) return invalid("fBlock", "Please enter your block number.");
     if (!$("fRoad").value.trim()) return invalid("fRoad", "Please enter your road number.");
     if (!$("fHouse").value.trim()) return invalid("fHouse", "Please enter your house or building number.");
@@ -216,10 +252,10 @@
     if (busy || !valid()) return;
     busy = true; var b = this; b.dataset.state = "loading"; b.innerHTML = '<span class="spin"></span> Saving your order…';
     DC.sb.rpc("po_place_order", Object.assign({ p_name: $("fName").value.trim(), p_phone: phone(), p_area: $("fArea").value, p_block: block(), p_road: $("fRoad").value, p_house: $("fHouse").value,
-      p_flat: $("fFlat").value, p_note: $("fNote").value, p_items: lines().map(function (l) { return l.v ? { id: l.id, qty: l.qty, v: l.v } : { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null }, payCash() ? { p_pay: "cash" } : {})).then(function (r) {
+      p_flat: $("fFlat").value, p_note: $("fNote").value, p_items: lines().map(function (l) { return l.v ? { id: l.id, qty: l.qty, v: l.v } : { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null, p_email: $("fEmail").value.trim(), p_pickup: pickup }, payCash() ? { p_pay: "cash" } : {})).then(function (r) {
       busy = false; delete b.dataset.state; b.textContent = payLabel();
       if (r.error) { $("err").textContent = errText(r.error); return; }
-      var d = r.data, o = { code: d.code, token: d.claim_token, amount_fils: d.amount_fils, discount_fils: d.discount_fils || 0, delivery_fils: d.delivery_fils, promo: d.promo_code, items: d.items, hold_expires_at: d.hold_expires_at, name: $("fName").value.trim(), phone: phone() };
+      var d = r.data, o = { pickup: !!d.pickup, code: d.code, token: d.claim_token, amount_fils: d.amount_fils, discount_fils: d.discount_fils || 0, delivery_fils: d.delivery_fils, promo: d.promo_code, items: d.items, hold_expires_at: d.hold_expires_at, name: $("fName").value.trim(), phone: phone() };
       if (d.free) { DC.cart.clear(); return done(o); }
       if (d.pay_method === "cash") { o.cash = true; DC.cart.clear(); return done(o); }
       try { localStorage.setItem(HOLD, JSON.stringify(o)); } catch (e) {}
@@ -310,7 +346,7 @@
     $("doneTotals").innerHTML = (off ? '<div class="sum__save"><span>Promo</span><span>−' + bd(off) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" +
       '<div class="sum__total"><span>' + (o.cash ? "Pay in cash" : "Paid") + "</span><span>" + bd(o.amount_fils) + "</span></div>";
     $("doneBadge").textContent = o.cash ? "Order placed · cash on delivery" : "Payment confirmed";
-    $("doneMsg").textContent = (o.cash ? "Please have " + bd(o.amount_fils) + " in cash ready when we arrive. " : "") + ((DC.store || {}).delivery_text || "We'll message you before we deliver.");
+    $("doneMsg").textContent = (o.cash ? "Please have " + bd(o.amount_fils) + " in cash ready when we arrive. " : "") + (o.pickup ? "We'll message you when your order is ready to collect. We've also sent the details to your email." : ((DC.store || {}).delivery_text || "We'll message you before we deliver."));
   }
 
   /* ---------- come back to an order that was waiting for payment ---------- */
