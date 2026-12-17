@@ -94,19 +94,20 @@
   function header(active) {
     var el = $("#bar"); if (!el) return;
     el.className = "bar";
-    el.innerHTML = '<div class="wrap bar__in"><a class="brand" href="index.html" aria-label="Detention Club home"><span class="brand__mark">D<b>C</b></span>DETENTION CLUB</a>' +
+    el.innerHTML = '<div class="wrap bar__in"><a class="brand" href="index.html" aria-label="Detention Club home">Detention Club</a>' +
       '<nav class="nav" aria-label="Main"><a href="index.html#shop"' + (active === "shop" ? ' aria-current="page"' : "") + '>Shop</a><a href="index.html#how">How it works</a><a href="track.html"' + (active === "track" ? ' aria-current="page"' : "") + '>Track order</a><a href="index.html#faq">Help</a></nav>' +
       '<div class="bar__end"><a class="icon-btn" href="track.html" aria-label="Track order" title="Track order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></a>' +
       '<button class="cart-btn" id="cartBtn" type="button" aria-label="Open cart">' + ICON.bag + '<span class="cart-btn__label">Cart</span><span class="cart-btn__n" id="cartN">0</span></button></div></div>';
     $("#cartBtn").addEventListener("click", openCart);
+    var onScroll = function () { el.classList.toggle("is-scrolled", window.scrollY > 8); }; window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
     var upd = function () { var n = count(); $("#cartN").textContent = n; $("#cartN").toggleAttribute("data-zero", !n); $("#cartBtn").setAttribute("aria-label", "Open cart, " + n + " item" + (n === 1 ? "" : "s")); };
     cartFns.push(upd); upd();
   }
   function footer() {
     var el = $("#foot"); if (!el) return;
     el.className = "foot";
-    el.innerHTML = '<div class="wrap"><div class="foot__grid"><div><a class="brand" href="index.html"><span class="brand__mark">D<b>C</b></span>DETENTION CLUB</a>' +
-      '<p style="margin-top:12px;max-width:34ch">Squishies, fidgets and fun stuff, picked by a student in Bahrain and delivered to your door.</p></div>' +
+    el.innerHTML = '<div class="wrap"><div class="foot__grid"><div><a class="brand" href="index.html">Detention Club</a>' +
+      '<p style="margin-top:10px;max-width:34ch">Squishies, fidgets and fun stuff, picked by a student in Bahrain and delivered to your door.</p></div>' +
       '<div><h3>Shop</h3><a href="index.html#shop">All products</a><a href="index.html#shop" data-cat="squish">Squishies</a><a href="index.html#shop" data-cat="fidget">Fidgets &amp; desk</a><a href="index.html#shop" data-cat="fun">Fun &amp; party</a></div>' +
       '<div><h3>Orders</h3><a href="track.html">Track your order</a><a href="index.html#how">Delivery &amp; payment</a><a href="index.html#faq">Help</a><a href="terms.html">Terms &amp; privacy</a></div>' +
       '<div><h3>Contact</h3><a href="' + INSTAGRAM + '" target="_blank" rel="noopener">Instagram @detention_club67</a><a href="mailto:' + EMAIL + '">' + EMAIL + "</a></div></div>" +

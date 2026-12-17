@@ -5,44 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Detention Club · Squishies, fidgets &amp; fun toys delivered in Bahrain</title>
 <meta name="description" content="Shop squishies, fidgets and fun toys online. Delivery across Bahrain, priced by your block. Pay with Benefit and get your order confirmed in seconds.">
-<meta name="theme-color" content="#f7f5f0">
+<meta name="theme-color" content="#fdfdfd">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://ghxdhdmtaeeymzdcdinu.supabase.co" crossorigin>
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
-<div class="notice-bar"><div class="wrap"><span>Delivery across Bahrain in <b id="nbDays">1 to 2 days</b></span><span>Pay with <b>Benefit</b>, confirmed in seconds</span><span>Track every order online</span></div></div>
 <header id="bar"></header>
 
 <main>
-  <section class="hero">
-    <div class="wrap hero__grid">
-      <div>
-        <h1>Squeeze-worthy toys, <span>delivered</span> across Bahrain.</h1>
-        <p class="hero__lede">Detention Club is a small shop run by a student and his dad. Pick your squishies and fidgets, pay with Benefit, and we bring them to your door.</p>
-        <div class="hero__cta"><a class="btn btn--accent" href="#shop">Shop the toys</a><a class="btn btn--ghost" href="track.html">Track an order</a></div>
-        <div class="hero__facts">
-          <div><b id="hfCount">—</b><span>toys to choose from</span></div>
-          <div><b id="hfDays">1–2 days</b><span>delivery to your door</span></div>
-          <div><b id="hfFee">By block</b><span>delivery fee</span></div>
-        </div>
-      </div>
-      <div class="shelf" id="shelf" aria-label="Popular right now">
-        <div class="skel" style="grid-row:span 2"></div><div class="skel"></div><div class="skel"></div>
-      </div>
+  <section class="intro">
+    <div class="wrap">
+      <h1>Small toys, chosen with care. Delivered across Bahrain.</h1>
+      <p>Squishies, fidgets and party things picked by a student and his dad. Pay with Benefit, and we bring them to your door.</p>
     </div>
   </section>
 
-  <section class="section" id="shop" style="padding-top:var(--space-xl)">
+  <section class="section" id="shop" style="padding-top:0">
     <div class="wrap">
-      <div class="head"><div><h2>The shop</h2><p>Tap any toy to see photos, details and reviews. Prices include everything except delivery.</p></div></div>
+      <h2 class="vh">Shop</h2>
       <div class="tools">
         <div class="chips" id="chips" role="group" aria-label="Category"></div>
         <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="vh">Search toys</span><input id="q" type="search" placeholder="Search toys" autocomplete="off"></label>
         <label><span class="vh">Sort</span><select class="sort" id="sort"><option value="featured">Featured</option><option value="best">Best sellers</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="rated">Top rated</option></select></label>
       </div>
       <div class="grid" id="grid" aria-live="polite">
-        <div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>
+        <div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>
       </div>
     </div>
   </section>
@@ -110,12 +98,12 @@
 
   function card(p, i, best) {
     var out = p.stock != null && p.stock <= 0, inCart = DC.cart.raw[p.id];
-    var badge = out ? '<span class="badge badge--muted">Sold out</span>' : best.indexOf(p.id) > -1 ? '<span class="badge badge--accent">Best seller</span>' : p.featured ? '<span class="badge">Featured</span>' : "";
+    var badge = out ? '<span class="badge">Sold out</span>' : best.indexOf(p.id) > -1 ? '<span class="badge">Best seller</span>' : "";
     return '<article class="card' + (out ? " is-out" : "") + '">' +
-      '<button class="card__img" data-view="' + p.id + '" aria-label="View ' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" width="400" height="400"' + (i < 4 ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">' + badge + "</button>" +
-      '<div class="card__body"><button class="card__name" data-view="' + p.id + '">' + esc(p.name) + '</button><div class="card__meta">' + DC.stars(p.rating, p.reviews) + DC.stockText(p) + "</div>" +
+      '<button class="card__img" data-view="' + p.id + '" aria-label="View ' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" width="400" height="500"' + (i < 4 ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">' + badge + "</button>" +
+      '<div class="card__body"><button class="card__name" data-view="' + p.id + '">' + esc(p.name) + '</button><div class="card__meta">' + (p.reviews ? DC.stars(p.rating, p.reviews) : "") + (out ? "" : DC.stockText(p)) + "</div>" +
       '<div class="card__row"><span class="price">' + bd(p.price_fils) + "</span>" +
-      (out ? '<button class="add" disabled>Sold out</button>' : '<button class="add' + (inCart ? " is-done" : "") + '" data-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">' + (inCart ? DC.ICON.check + " " + inCart + " in cart" : DC.ICON.plus + " Add") + "</button>") + "</div></div></article>";
+      (out ? '<button class="add" disabled aria-label="Sold out">' + DC.ICON.plus + '</button>' : '<button class="add' + (inCart ? " is-done" : "") + '" data-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">' + (inCart ? DC.ICON.check + " " + inCart + " in cart" : DC.ICON.plus + " Add") + "</button>") + "</div></div></article>";
   }
   function drawGrid() {
     var list = filtered(), best = bestIds();
@@ -129,21 +117,11 @@
     $("chips").innerHTML = [["all", "All", ps.length]].concat(cats.map(function (c) { return [c, DC.catName(c), ps.filter(function (p) { return p.category === c; }).length]; }))
       .map(function (c) { return '<button class="chip" data-cat="' + esc(c[0]) + '" aria-pressed="' + (cat === c[0]) + '">' + esc(c[1]) + "<small>" + c[2] + "</small></button>"; }).join("");
   }
-  function drawShelf() {
-    var ps = DC.products().filter(function (p) { return !(p.stock != null && p.stock <= 0); }).sort(rankFeatured).slice(0, 3);
-    $("shelf").innerHTML = ps.map(function (p, i) {
-      return '<button data-view="' + p.id + '" aria-label="View ' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '"' + (i === 0 ? ' fetchpriority="high"' : "") + '><span class="shelf__tag"><span>' + esc(p.name) + "</span><span>" + bd(p.price_fils) + "</span></span></button>";
-    }).join("");
-  }
   function drawFacts(s) {
-    var n = DC.products().filter(function (p) { return !(p.stock != null && p.stock <= 0); }).length;
-    $("hfCount").textContent = n;
     var days = s.delivery_days || "1 to 2 days";
-    $("hfDays").textContent = days.replace(/ to /, "–"); $("nbDays").textContent = days;
     $("howDays").textContent = "We message you and deliver in " + days + ". Use your order code to track it any time.";
     $("faqDays").textContent = "Usually " + days + ". We message you on the phone number you give us before we come.";
     if (s.delivery_default_fils != null) {
-      $("hfFee").textContent = "From " + bd(Math.min.apply(null, [s.delivery_default_fils].concat(Object.keys(s.blocks || {}).map(function (k) { return s.blocks[k]; }).filter(function (v) { return v >= 0; }))));
       $("faqFee").textContent = "It depends on your block. Most blocks are " + bd(s.delivery_default_fils) + ". Type your block at checkout and you'll see the exact fee before you pay." + (s.free_delivery_over_fils ? " Delivery is free when your toys cost " + bd(s.free_delivery_over_fils) + " or more." : "");
     }
     var rv = s.recent_reviews || [];
@@ -152,7 +130,7 @@
       return '<figure class="quote" style="margin:0"><span class="stars">' + new Array(r.rating + 1).join(DC.ICON.star) + "</span><p>" + esc(r.comment) + "</p><footer>" + esc(r.name) + " · bought " + esc(r.product) + "</footer></figure>";
     }).join("");
   }
-  DC.onStore(function (s) { drawChips(); drawGrid(); drawShelf(); drawFacts(s); painted = true; });
+  DC.onStore(function (s) { drawChips(); drawGrid(); drawFacts(s); painted = true; });
   DC.cart.onChange(function () { if (painted) drawGrid(); });
   DC.fresh.then(function (s) { if (!s && !painted) $("grid").innerHTML = '<div class="empty" style="grid-column:1/-1">We couldn\'t load the shop. Check your internet and refresh the page.</div>'; });
 
