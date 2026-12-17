@@ -186,3 +186,10 @@ grant execute on function po_agent_orders(text,int) to anon;
 grant execute on function po_agent_update(text,text,text,text) to anon;
 
 notify pgrst, 'reload schema';
+
+-- ===== Cloud order flow (Edge Function "order-flow"): remembers which emails were sent and the Parcel booking =====
+alter table po_orders add column if not exists mail_confirm_at timestamptz;
+alter table po_orders add column if not exists mail_out_at timestamptz;
+alter table po_orders add column if not exists mail_thanks_at timestamptz;
+alter table po_orders add column if not exists parcel_id text;
+notify pgrst, 'reload schema';

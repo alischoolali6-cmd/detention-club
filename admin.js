@@ -260,9 +260,13 @@
     var first = String(o.name || "").split(" ")[0];
     var acts = [];
     var cash = o.pay_method === "cash" && !o.paid;
-    if (cashDue(o)) acts.push('<button class="btn btn--sm" data-act="out">Mark as on the way</button>', '<button class="btn btn--ghost btn--sm" data-act="delivered">Cash received · Delivered</button>');
-    if (o.status === "paid") acts.push('<button class="btn btn--sm" data-act="out">Mark as on the way</button>', '<button class="btn btn--ghost btn--sm" data-act="delivered">Mark as delivered</button>');
-    if (o.status === "out_for_delivery") acts.push('<button class="btn btn--sm" data-act="delivered">' + (cash ? "Cash received · Delivered" : "Mark as delivered") + '</button>', '<button class="btn btn--ghost btn--sm" data-act="back">Back to To deliver</button>');
+    var flow = !!o.email, open = cashDue(o) || o.status === "paid";
+    if (flow && open && !(o.pickup && o.ready_at)) acts.push('<button class="btn btn--sm" data-flow="ready">' + (o.pickup ? "Ready to collect · email customer" : "Ready · book driver + email customer") + "</button>");
+    if (flow && (o.status === "out_for_delivery" || (o.pickup && o.ready_at && open))) acts.push('<button class="btn btn--sm" data-flow="delivered">' + (o.pickup ? "Collected" : "Delivered") + (cash ? " · cash received" : "") + " · send thank-you</button>");
+    if (!flow && cashDue(o)) acts.push('<button class="btn btn--sm" data-act="out">Mark as on the way</button>', '<button class="btn btn--ghost btn--sm" data-act="delivered">Cash received · Delivered</button>');
+    if (!flow && o.status === "paid") acts.push('<button class="btn btn--sm" data-act="out">Mark as on the way</button>', '<button class="btn btn--ghost btn--sm" data-act="delivered">Mark as delivered</button>');
+    if (!flow && o.status === "out_for_delivery") acts.push('<button class="btn btn--sm" data-act="delivered">' + (cash ? "Cash received · Delivered" : "Mark as delivered") + "</button>");
+    if (o.status === "out_for_delivery") acts.push('<button class="btn btn--ghost btn--sm" data-act="back">Back to To deliver</button>');
     if (o.status === "delivered") acts.push('<button class="btn btn--ghost btn--sm" data-act="back">Back to To deliver</button>');
     if (o.status === "pending_payment") acts.push('<button class="btn btn--ghost btn--sm" data-act="cancel">Cancel order</button>');
     if (!o.paid) acts.push('<button class="btn btn--ghost btn--sm" data-act="delete" style="color:var(--color-bad)">Delete</button>');
@@ -270,7 +274,7 @@
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + pill(stOf(o)) + '<span class="muted" style="font-size:var(--text-sm)">Placed ' + esc(when(o.created_at)) + (o.paid_at ? " · Paid " + esc(when(o.paid_at)) : "") + " · " + (o.pay_method === "cash" ? "<b>Cash on delivery</b>" + (o.paid ? "" : ": collect " + bd(o.amount_fils)) : "Benefit") + "</span></div>" +
       '<div class="dr__acts">' + acts.join("") + "</div>" +
       "<h3 style=\"font-size:var(--text-md)\">Customer</h3><dl><dt>Name</dt><dd>" + esc(o.name) + "</dd><dt>Phone</dt><dd>" + esc(o.phone || "–") + (o.phone ? ' · <a class="link" target="_blank" rel="noopener" href="' + wa(o.phone, "Hi " + first + ", this is Detention Club about your order " + o.code + ".") + '">WhatsApp</a> · <a class="link" href="tel:' + esc(o.phone) + '">Call</a>' : "") + "</dd>" +
-      (o.email ? '<dt>Email</dt><dd><a class="link" href="mailto:' + esc(o.email) + '">' + esc(o.email) + "</a></dd>" : "") + (o.subject ? "<dt>Teaches</dt><dd>" + esc(o.subject) + "</dd>" : "") + (o.class_year ? "<dt>Class</dt><dd>" + esc(o.class_year) + "</dd>" : "") + "</dl>" +
+      (o.email ? '<dt>Email</dt><dd><a class="link" href="mailto:' + esc(o.email) + '">' + esc(o.email) + "</a>" + '<br><span class="muted" style="font-size:var(--text-xs)">Sent: ' + ([o.mail_confirm_at && "confirmation", o.mail_out_at && (o.pickup ? "ready to collect" : "on the way"), o.mail_thanks_at && "thank-you"].filter(Boolean).join(", ") || "nothing yet") + (o.parcel_id ? " · Parcel " + esc(o.parcel_id) : "") + "</span></dd>" : "") + (o.subject ? "<dt>Teaches</dt><dd>" + esc(o.subject) + "</dd>" : "") + (o.class_year ? "<dt>Class</dt><dd>" + esc(o.class_year) + "</dd>" : "") + "</dl>" +
       (o.block ? "<h3 style=\"font-size:var(--text-md)\">Deliver to</h3><dl>" + (o.area ? "<dt>Area</dt><dd>" + esc(o.area) + "</dd>" : "") + "<dt>Block</dt><dd>" + esc(o.block) + "</dd><dt>Road</dt><dd>" + esc(o.road || "–") + "</dd><dt>House</dt><dd>" + esc(o.house || "–") + "</dd>" +
         (o.flat ? "<dt>Flat</dt><dd>" + esc(o.flat) + "</dd>" : "") + (o.address_note ? "<dt>Note</dt><dd>" + esc(o.address_note) + "</dd>" : "") + '</dl><a class="link" style="font-size:var(--text-sm)" target="_blank" rel="noopener" href="https://www.google.com/maps/search/' + encodeURIComponent("Block " + o.block + " Road " + (o.road || "") + " Bahrain") + '">Find block on Google Maps</a>' : o.pickup ? '<p class="note"><b>Friend pickup</b> (code used): no delivery, they collect it from you.' + (o.ready_at ? " Marked ready " + esc(when(o.ready_at)) + "." : "") + "</p>" : '<p class="note">Old pick-up order (no address).</p>') +
       "<h3 style=\"font-size:var(--text-md)\">Items</h3><div class=\"sum\" style=\"border-top:0;padding-top:0\">" + (o.items || []).map(function (l) { return "<div><span>" + esc(l.qty + " × " + l.name) + (l.free ? " (gift)" : "") + "</span><span>" + (l.free ? "Free" : bd(l.price_fils * l.qty)) + "</span></div>"; }).join("") +
@@ -280,6 +284,21 @@
         (o.screenshot_path ? '<button class="btn btn--ghost btn--sm" data-shot="' + esc(o.screenshot_path) + '" style="justify-self:start">View payment screenshot</button>' : "") : ""));
     $("drB").dataset.order = o.id;
   }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-flow]"); if (!b) return;
+    var o = orderById($("drB").dataset.order); if (!o || b.disabled) return;
+    var what = b.dataset.flow === "ready" ? (o.pickup ? "Mark " + o.code + " ready to collect and email the customer?" : "Is " + o.code + " packed? This books the driver, shows 'On the way' on tracking and emails the customer.") : "Mark " + o.code + " as " + (o.pickup ? "collected" : "delivered") + (o.pay_method === "cash" && !o.paid ? ", cash " + bd(o.amount_fils) + " received," : "") + " and send the thank-you email?";
+    if (!confirm(what)) return;
+    b.disabled = true; var t = b.textContent; b.textContent = "Working…";
+    sb.functions.invoke("order-flow", { body: { action: b.dataset.flow, code: o.code } }).then(function (r) {
+      var d = r.data || {}, err = r.error && (d.error || r.error.message);
+      if (r.error && r.error.context && r.error.context.json) return r.error.context.json().then(function (j) { b.disabled = false; b.textContent = t; toast(j.error || "Something went wrong"); });
+      if (err) { b.disabled = false; b.textContent = t; toast(err); return; }
+      var p = d.parcel || {};
+      toast(b.dataset.flow === "ready" ? (p.id ? "Driver booked" + (p.mode === "test" ? " (test mode)" : "") + ", customer emailed" : p.skipped ? "Customer emailed. Book the driver yourself (Parcel not set up)" : "Customer emailed") : "Done, thank-you email sent");
+      closeDrawer(); loadOrders();
+    });
+  });
   function upd(id, patch, msg) { return sb.from("po_orders").update(patch).eq("id", id).then(function (r) { if (done(r, msg)) { closeDrawer(); loadOrders(); } }); }
   $("drB").addEventListener("click", function (e) {
     var s = e.target.closest("[data-shot]");

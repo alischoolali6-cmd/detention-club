@@ -338,6 +338,7 @@
 
   /* ---------- 3. done ---------- */
   function done(o) {
+    if (o.code && o.token) DC.sb.functions.invoke("order-flow", { body: { action: "confirm", code: o.code, token: o.token } }).catch(function () {});   // confirmation email
     hold = null; lock(false); $("coArea").hidden = true; $("doneArea").hidden = false; window.scrollTo(0, 0);
     $("doneName").textContent = (o.name || "").split(" ")[0] || "friend"; $("doneCode").textContent = o.code;
     $("doneTrack").href = "track.html?code=" + encodeURIComponent(o.code);
