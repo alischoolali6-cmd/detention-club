@@ -168,8 +168,11 @@ p { margin: 0; }
 .cart-btn.bump .cart-btn__n { animation: bump var(--dur-slow) var(--ease-out); }
 @keyframes bump { 40% { transform: scale(1.25); } }
 @media (max-width: 800px) {
-  .nav { display: none; }
-  .bar__in { height: 58px; gap: var(--space-sm); }
+  .bar__in { height: auto; flex-wrap: wrap; row-gap: 0; padding-top: 8px; gap: var(--space-sm); }
+  .bar__end { min-height: 46px; }
+  .nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; gap: var(--space-lg); padding-bottom: 2px; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { padding: 8px 0; }
   .brand { font-size: 1.25rem; }
   .cart-btn__label { display: none; }
   .cart-btn { padding: 0 12px; }
@@ -582,3 +585,12 @@ body.adm-body h1, body.adm-body h2 { font-family: var(--font-body); text-transfo
 .chapters h2 { margin-top: 4px; font-size: var(--text-xl); line-height: 1.05; }
 .chapters p { margin-top: var(--space-xs); color: var(--color-ink-2); max-width: 62ch; }
 .story__cta { display: flex; gap: var(--space-sm); flex-wrap: wrap; margin-top: var(--space-xl); }
+
+/* national day sale band (under the header) */
+.saleband { background: var(--color-accent); color: var(--white); }
+.saleband__in { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-md) 0; flex-wrap: wrap; }
+.saleband__big { margin: 0; font-family: var(--font-display); font-weight: 900; text-transform: uppercase; font-size: clamp(1.5rem, 1rem + 2.4vw, 2.6rem); line-height: 0.95; overflow-wrap: anywhere; }
+.saleband__sub { margin: 4px 0 0; font-size: var(--text-sm); opacity: 0.92; }
+.saleband__btn { background: var(--white); color: var(--color-ink); border-color: var(--white); white-space: nowrap; }
+.saleband__btn:hover { background: var(--color-veil); }
+.saleband__btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }

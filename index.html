@@ -17,7 +17,6 @@
   <section class="hero hero--solo">
     <div class="wrap hero__grid">
       <div class="hero__text">
-        <p class="sale-tag" id="saleTag" hidden></p>
         <h1>Squeeze it. <span>Spin it.</span> Love it.</h1>
         <p class="hero__lede">Squishies, fidgets and party toys from Detention Club, a small shop run by a student in Bahrain. Delivered to your door in 1 to 2 days.</p>
         <div class="hero__cta"><a class="btn btn--accent btn--lg" href="shop.html">Shop all toys</a><a class="btn btn--ghost btn--lg" href="track.html">Track an order</a></div>
@@ -94,10 +93,6 @@
       return '<a class="card" href="shop.html#p-' + p.id + '" style="text-decoration:none"><span class="card__img"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy">' + (DC.onSale(p) ? '<span class="badge badge--sale">−' + DC.salePct(p) + "%</span>" : "") + '</span><span class="card__body"><span class="card__name">' + esc(p.name) + '</span><span class="pricebox">' + DC.priceHtml(p) + "</span></span></a>";
     }).join("");
   }
-  function drawSale() {
-    var ps = DC.products().filter(DC.onSale), max = ps.reduce(function (a, p) { return Math.max(a, DC.salePct(p)); }, 0);
-    $("saleTag").hidden = !ps.length; if (ps.length) $("saleTag").textContent = "National Day sale on what's left · up to " + max + "% off";
-  }
   function drawFacts(s) {
     var days = s.delivery_days || "1 to 2 days";
     $("howDays").textContent = "Type your block at checkout to see the delivery fee" + (s.delivery_default_fils != null ? " (most blocks " + bd(s.delivery_default_fils) + ")" : "") + ". We deliver in " + days + ".";
@@ -110,7 +105,7 @@
     }).join("");
   }
   var painted = false;
-  DC.onStore(function (s) { drawBubbles(); drawMore(); drawSale(); drawFacts(s); painted = true; });
+  DC.onStore(function (s) { drawBubbles(); drawMore(); drawFacts(s); painted = true; });
   DC.fresh.then(function (s) { if (!s && !painted) $("moreGrid").innerHTML = '<div class="empty" style="grid-column:1/-1">We couldn\'t load the toys. Check your internet and refresh the page.</div>'; });
   window.DCShop = { setCat: function (c) { location.href = "shop.html#cat=" + encodeURIComponent(c); } };
 })();

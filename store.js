@@ -305,9 +305,21 @@
     }, function () { done("I couldn't connect. Check your internet and try again."); });
   }
 
+  /* ---------- sale band under the header ---------- */
+  function saleBand(active) {
+    var ps = products().filter(onSale), bar = $("#bar"); if (!bar) return;
+    var el = $("#saleBand");
+    if (!ps.length) { if (el) el.remove(); return; }
+    var max = ps.reduce(function (a, p) { return Math.max(a, salePct(p)); }, 0);
+    if (!el) { el = document.createElement("section"); el.id = "saleBand"; el.className = "saleband"; el.setAttribute("aria-label", "National Day sale"); bar.insertAdjacentElement("afterend", el); }
+    el.innerHTML = '<div class="wrap saleband__in"><div><p class="saleband__big">National Day sale · up to ' + max + '% off</p><p class="saleband__sub">Everything left after National Day is reduced, while stock lasts.</p></div>' +
+      (active === "shop" ? "" : '<a class="btn saleband__btn" href="shop.html">Shop the sale</a>') + "</div>";
+  }
+
   /* ---------- boot ---------- */
   function boot(active) {
     header(active); footer(); askUI(); track("view");
+    if (["home", "shop", "about"].indexOf(active) > -1) onStore(function () { saleBand(active); });
     var hash = function () { var m = /^#p-(\d+)$/.exec(location.hash); if (!m) return; if (byId(m[1])) openProduct(m[1]); else fresh.then(function () { openProduct(m[1]); }); };
     window.addEventListener("hashchange", hash);
     hash();
