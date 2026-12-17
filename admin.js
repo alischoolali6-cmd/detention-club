@@ -169,11 +169,14 @@
   }
 
   /* ---------- draw ---------- */
-  var STATUS = { pending_payment: ["Waiting payment", ""], paid: ["To deliver", "pill--paid"], out_for_delivery: ["On the way", "pill--out"], delivered: ["Delivered", "pill--delivered"], cancelled: ["Cancelled", "pill--bad"], expired: ["Not paid", "pill--bad"] };
+  var STATUS = { pending_payment: ["Waiting payment", ""], paid: ["To deliver", "pill--paid"], out_for_delivery: ["On the way", "pill--out"], delivered: ["Delivered", "pill--delivered"], cancelled: ["Cancelled", "pill--bad"], expired: ["Not paid", "pill--bad"], cash_due: ["Cash · to deliver", "pill--paid"] };
+  function cashDue(o) { return o.pay_method === "cash" && !o.paid && o.status === "pending_payment"; }
+  function toDo(o) { return o.status === "paid" || cashDue(o); }
+  function stOf(o) { return cashDue(o) ? "cash_due" : o.status; }
   function pill(s) { var x = STATUS[s] || [s, ""]; return '<span class="pill ' + x[1] + '">' + esc(x[0]) + "</span>"; }
   function itemsText(o) { return (o.items || []).map(function (l) { return l.qty + "× " + l.name + (l.free ? " (gift)" : ""); }).join(", "); }
   function draw() {
-    var todo = rows.filter(function (o) { return o.status === "paid"; }).length;
+    var todo = rows.filter(toDo).length;
     $("nNew").hidden = !todo; $("nNew").textContent = todo;
     ({ overview: drawOverview, orders: drawOrders, customers: drawCustomers, payments: drawPayments, products: drawProducts, delivery: drawDelivery, promos: drawPromos, reviews: drawReviews, analytics: drawAnalytics, chats: drawChats, settings: function () {} })[view]();
   }
@@ -185,9 +188,9 @@
     var lbl = d === 1 ? "today" : "last " + d + " days";
     $("kpis").innerHTML = kpi("Sales", bd(money), lbl) + kpi("Paid orders", paid.length, lbl) + kpi("Average order", paid.length ? bd(money / paid.length) : "–", "including delivery") +
       kpi("Delivery fees", bd(fees), "collected " + lbl) + kpi("Visitors", vis, today + " today") + kpi("Conversion", pct(paid.length, vis), "visitors who paid");
-    var todo = rows.filter(function (o) { return o.status === "paid"; }), wait = rows.filter(function (o) { return o.status === "pending_payment"; });
+    var todo = rows.filter(toDo), wait = rows.filter(function (o) { return o.status === "pending_payment" && !cashDue(o); });
     $("todo").hidden = !todo.length && !wait.length;
-    $("todo").innerHTML = (todo.length ? "<b>" + todo.length + " paid " + (todo.length === 1 ? "order is" : "orders are") + " waiting to be delivered.</b> " : "") + (wait.length ? wait.length + " waiting for payment. " : "") + '<button class="link" data-go="orders">Open orders</button>';
+    $("todo").innerHTML = (todo.length ? "<b>" + todo.length + " " + (todo.length === 1 ? "order is" : "orders are") + " waiting to be delivered.</b> " : "") + (wait.length ? wait.length + " waiting for payment. " : "") + '<button class="link" data-go="orders">Open orders</button>';
     var vs = series(d, evs.filter(function (e) { return e.type === "view"; }), "at", function (l) { return uniq(l); });
     barChart($("cVis"), vs.labels, vs.values, nFmt, [d === 1 ? "Hour" : "Day", "Visitors"]);
     $("visSum").textContent = vis + " unique";
@@ -202,16 +205,16 @@
     var bl = {}; paid.forEach(function (o) { if (o.block) bl[o.block] = (bl[o.block] || 0) + 1; });
     hbars($("byBlock"), Object.keys(bl).sort(function (a, b) { return bl[b] - bl[a]; }).slice(0, 8).map(function (k) { var b = blocks.filter(function (x) { return x.block === +k; })[0]; return { t: "Block " + k + (b && b.area ? " · " + b.area : ""), v: bl[k] }; }), "No delivery orders in this period yet.");
     var lt = rows.slice(0, 6);
-    $("latest").innerHTML = lt.length ? '<table class="tbl">' + lt.map(function (o) { return '<tr class="is-click" data-o="' + o.id + '"><td><b>' + esc(o.name) + '</b><br><span class="muted mono" style="font-size:var(--text-xs)">' + esc(o.code) + '</span></td><td>' + pill(o.status) + '</td><td class="r">' + bd(o.amount_fils) + "</td></tr>"; }).join("") + "</table>" : '<p class="muted" style="margin:0">No orders yet.</p>';
+    $("latest").innerHTML = lt.length ? '<table class="tbl">' + lt.map(function (o) { return '<tr class="is-click" data-o="' + o.id + '"><td><b>' + esc(o.name) + '</b><br><span class="muted mono" style="font-size:var(--text-xs)">' + esc(o.code) + '</span></td><td>' + pill(stOf(o)) + '</td><td class="r">' + bd(o.amount_fils) + "</td></tr>"; }).join("") + "</table>" : '<p class="muted" style="margin:0">No orders yet.</p>';
   }
 
   /* ---------- orders ---------- */
   function filtered() {
     var q = $("oQ").value.trim().toLowerCase();
     return rows.filter(function (o) {
-      if (oSt === "todo" && o.status !== "paid") return false;
+      if (oSt === "todo" && !toDo(o)) return false;
       if (oSt === "closed" && !(o.status === "cancelled" || o.status === "expired")) return false;
-      if (["out_for_delivery", "delivered", "pending_payment"].indexOf(oSt) > -1 && o.status !== oSt) return false;
+      if (["out_for_delivery", "delivered", "pending_payment"].indexOf(oSt) > -1 && (o.status !== oSt || (oSt === "pending_payment" && cashDue(o)))) return false;
       return !q || [o.name, o.phone, o.code, o.block, o.area, o.road].join(" ").toLowerCase().indexOf(q) > -1;
     });
   }
@@ -223,7 +226,7 @@
     } else $("pack").hidden = true;
     $("oList").innerHTML = list.length ? list.slice(0, 500).map(function (o) {
       return '<tr class="is-click" data-o="' + o.id + '"><td><span class="mono" style="font-size:var(--text-xs)">' + esc(o.code) + "</span></td><td><b>" + esc(o.name) + '</b><br><span class="muted">' + esc(o.phone || "") + "</span></td><td>" + esc(o.block || "–") + (o.area ? '<br><span class="muted">' + esc(o.area) + "</span>" : "") +
-        '</td><td style="max-width:260px">' + esc(itemsText(o)) + '</td><td class="r">' + (o.block ? (o.delivery_fils ? bd(o.delivery_fils) : "Free") : "–") + '</td><td class="r"><b>' + bd(o.amount_fils) + "</b></td><td>" + pill(o.status) + '</td><td style="white-space:nowrap">' + when(o.created_at) + "</td></tr>";
+        '</td><td style="max-width:260px">' + esc(itemsText(o)) + '</td><td class="r">' + (o.block ? (o.delivery_fils ? bd(o.delivery_fils) : "Free") : "–") + '</td><td class="r"><b>' + bd(o.amount_fils) + "</b></td><td>" + pill(stOf(o)) + '</td><td style="white-space:nowrap">' + when(o.created_at) + "</td></tr>";
     }).join("") : '<tr><td colspan="8" class="muted" style="text-align:center;padding:40px">No orders here.</td></tr>';
   }
   $("oSt").addEventListener("click", function (e) { var b = e.target.closest("[data-s]"); if (!b) return; oSt = b.dataset.s; this.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); drawOrders(); });
@@ -256,13 +259,15 @@
     var gifts = (o.items || []).filter(function (l) { return l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0);
     var first = String(o.name || "").split(" ")[0];
     var acts = [];
+    var cash = o.pay_method === "cash" && !o.paid;
+    if (cashDue(o)) acts.push('<button class="btn btn--sm" data-act="out">Mark as on the way</button>', '<button class="btn btn--ghost btn--sm" data-act="delivered">Cash received · Delivered</button>');
     if (o.status === "paid") acts.push('<button class="btn btn--sm" data-act="out">Mark as on the way</button>', '<button class="btn btn--ghost btn--sm" data-act="delivered">Mark as delivered</button>');
-    if (o.status === "out_for_delivery") acts.push('<button class="btn btn--sm" data-act="delivered">Mark as delivered</button>', '<button class="btn btn--ghost btn--sm" data-act="back">Back to To deliver</button>');
+    if (o.status === "out_for_delivery") acts.push('<button class="btn btn--sm" data-act="delivered">' + (cash ? "Cash received · Delivered" : "Mark as delivered") + '</button>', '<button class="btn btn--ghost btn--sm" data-act="back">Back to To deliver</button>');
     if (o.status === "delivered") acts.push('<button class="btn btn--ghost btn--sm" data-act="back">Back to To deliver</button>');
     if (o.status === "pending_payment") acts.push('<button class="btn btn--ghost btn--sm" data-act="cancel">Cancel order</button>');
     if (!o.paid) acts.push('<button class="btn btn--ghost btn--sm" data-act="delete" style="color:var(--color-bad)">Delete</button>');
     openDrawer("Order " + o.code,
-      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + pill(o.status) + '<span class="muted" style="font-size:var(--text-sm)">Placed ' + esc(when(o.created_at)) + (o.paid_at ? " · Paid " + esc(when(o.paid_at)) : "") + "</span></div>" +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + pill(stOf(o)) + '<span class="muted" style="font-size:var(--text-sm)">Placed ' + esc(when(o.created_at)) + (o.paid_at ? " · Paid " + esc(when(o.paid_at)) : "") + " · " + (o.pay_method === "cash" ? "<b>Cash on delivery</b>" + (o.paid ? "" : ": collect " + bd(o.amount_fils)) : "Benefit") + "</span></div>" +
       '<div class="dr__acts">' + acts.join("") + "</div>" +
       "<h3 style=\"font-size:var(--text-md)\">Customer</h3><dl><dt>Name</dt><dd>" + esc(o.name) + "</dd><dt>Phone</dt><dd>" + esc(o.phone || "–") + (o.phone ? ' · <a class="link" target="_blank" rel="noopener" href="' + wa(o.phone, "Hi " + first + ", this is Detention Club about your order " + o.code + ".") + '">WhatsApp</a> · <a class="link" href="tel:' + esc(o.phone) + '">Call</a>' : "") + "</dd>" +
       (o.subject ? "<dt>Teaches</dt><dd>" + esc(o.subject) + "</dd>" : "") + (o.class_year ? "<dt>Class</dt><dd>" + esc(o.class_year) + "</dd>" : "") + "</dl>" +
@@ -281,9 +286,10 @@
     if (s) return sb.storage.from("fc-payments").createSignedUrl(s.dataset.shot, 300).then(function (r) { if (r.data) window.open(r.data.signedUrl, "_blank"); else toast("Screenshot not found"); });
     var b = e.target.closest("[data-act]"); if (!b) return; var id = $("drB").dataset.order, now = new Date().toISOString();
     if (b.dataset.act === "out") upd(id, { status: "out_for_delivery", out_at: now }, "Marked as on the way");
-    if (b.dataset.act === "delivered") upd(id, { status: "delivered", delivered_at: now }, "Marked as delivered");
-    if (b.dataset.act === "back") upd(id, { status: "paid", out_at: null, delivered_at: null }, "Moved back to To deliver");
-    if (b.dataset.act === "cancel" && confirm("Cancel this order? Only do this if the customer did not pay.")) upd(id, { status: "cancelled", hold_expires_at: null }, "Order cancelled");
+    var ord = orderById(id) || {}, cashUnpaid = ord.pay_method === "cash" && !ord.paid;
+    if (b.dataset.act === "delivered") upd(id, cashUnpaid ? { status: "delivered", delivered_at: now, paid: true, paid_at: now, paid_fils: ord.amount_fils } : { status: "delivered", delivered_at: now }, cashUnpaid ? "Cash received, marked as delivered" : "Marked as delivered");
+    if (b.dataset.act === "back") upd(id, { status: cashUnpaid ? "pending_payment" : "paid", out_at: null, delivered_at: null }, "Moved back to To deliver");
+    if (b.dataset.act === "cancel" && confirm("Cancel this order? Only do this if the customer did not pay or does not want it.")) upd(id, { status: "cancelled", hold_expires_at: null }, "Order cancelled");
     if (b.dataset.act === "delete" && confirm("Delete this unpaid order for good? This can't be undone.")) sb.from("po_orders").delete().eq("id", id).then(function (r) { if (done(r, "Order deleted")) { closeDrawer(); loadOrders(); } });
   });
 

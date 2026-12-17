@@ -40,7 +40,7 @@
       </section>
 
       <section class="panel" id="pPay" aria-labelledby="hPay">
-        <h2 id="hPay"><span class="mono">03</span> Pay with Benefit</h2>
+        <h2 id="hPay"><span class="mono">03</span> Payment</h2>
         <div id="beforePay" style="display:grid;gap:var(--space-md)">
           <div>
             <div class="promo-row" id="promoForm"><label class="vh" for="promoIn">Promo code</label><input class="input" id="promoIn" maxlength="20" placeholder="Promo code (optional)" autocomplete="off"><button class="btn btn--ghost" id="promoBtn" type="button">Apply</button></div>
@@ -49,7 +49,12 @@
             <p class="muted" id="promoNote" style="font-size:var(--text-sm);margin-top:6px" hidden></p>
           </div>
           <details id="letterBox" hidden><summary class="link" style="list-style:none">A note from Detention Club for you</summary><div class="letter" id="letterText" style="margin-top:10px"></div></details>
-          <ol class="paysteps">
+          <fieldset class="paypick"><legend class="vh">How do you want to pay?</legend>
+            <label class="paypick__opt"><input type="radio" name="pay" value="benefit" checked><span><b>Benefit</b><small>Pay now with BenefitPay</small></span></label>
+            <label class="paypick__opt"><input type="radio" name="pay" value="cash"><span><b>Cash on delivery</b><small>Pay the driver when it arrives</small></span></label>
+          </fieldset>
+          <p class="paycash" id="cashNote" hidden>We save your order now and you pay <b>in cash</b> when we deliver. Please have the exact amount ready.</p>
+          <ol class="paysteps" id="benefitSteps">
             <li>Press <b>Continue to payment</b>. We save your order and hold it for <b id="holdMin">30</b> minutes.</li>
             <li>Send the total to our IBAN in <b>BenefitPay</b> (transfer to IBAN). Paying more is fine, paying less isn't.</li>
             <li>Open the <b>Transactions</b> tab in BenefitPay, tap the payment, screenshot that page and upload it here.</li>
@@ -83,7 +88,7 @@
   </div>
 
   <div id="doneArea" class="done" hidden>
-    <span class="badge" style="position:static;justify-self:start;background:var(--color-ok)">Payment confirmed</span>
+    <span class="badge" id="doneBadge" style="position:static;justify-self:start;background:var(--color-ok)">Payment confirmed</span>
     <h1>Thank you, <span id="doneName"></span>. Your order is confirmed.</h1>
     <div class="done__code"><span class="muted">Your order code</span><b id="doneCode"></b><span class="muted" style="font-size:var(--text-sm)">Keep it to track your order or write a review.</span></div>
     <div class="panel"><div id="doneLines"></div><div class="sum" id="doneTotals"></div></div>
@@ -201,18 +206,24 @@
   function errText(e) { var m = (e && e.message) || ""; return /fetch|network|Failed/i.test(m) || !m ? "We couldn't reach the shop. Check your internet and try again." : m; }
 
   /* ---------- 1. save the order ---------- */
+  function payCash() { var r = document.querySelector('input[name="pay"]:checked'); return !!r && r.value === "cash"; }
+  function payLabel() { return payCash() ? "Place order · pay cash on delivery" : "Continue to payment"; }
+  document.querySelectorAll('input[name="pay"]').forEach(function (r) { r.addEventListener("change", function () {
+    $("cashNote").hidden = !payCash(); $("benefitSteps").hidden = payCash(); $("startPay").textContent = payLabel();
+  }); });
   $("startPay").addEventListener("click", function () {
     if (busy || !valid()) return;
     busy = true; var b = this; b.dataset.state = "loading"; b.innerHTML = '<span class="spin"></span> Saving your order…';
-    DC.sb.rpc("po_place_order", { p_name: $("fName").value.trim(), p_phone: phone(), p_area: $("fArea").value, p_block: block(), p_road: $("fRoad").value, p_house: $("fHouse").value,
-      p_flat: $("fFlat").value, p_note: $("fNote").value, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null }).then(function (r) {
-      busy = false; delete b.dataset.state; b.textContent = "Continue to payment";
+    DC.sb.rpc("po_place_order", Object.assign({ p_name: $("fName").value.trim(), p_phone: phone(), p_area: $("fArea").value, p_block: block(), p_road: $("fRoad").value, p_house: $("fHouse").value,
+      p_flat: $("fFlat").value, p_note: $("fNote").value, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null }, payCash() ? { p_pay: "cash" } : {})).then(function (r) {
+      busy = false; delete b.dataset.state; b.textContent = payLabel();
       if (r.error) { $("err").textContent = errText(r.error); return; }
       var d = r.data, o = { code: d.code, token: d.claim_token, amount_fils: d.amount_fils, discount_fils: d.discount_fils || 0, delivery_fils: d.delivery_fils, promo: d.promo_code, items: d.items, hold_expires_at: d.hold_expires_at, name: $("fName").value.trim(), phone: phone() };
       if (d.free) { DC.cart.clear(); return done(o); }
+      if (d.pay_method === "cash") { o.cash = true; DC.cart.clear(); return done(o); }
       try { localStorage.setItem(HOLD, JSON.stringify(o)); } catch (e) {}
       enterPaying(o);
-    }, function (e) { busy = false; delete b.dataset.state; b.textContent = "Continue to payment"; $("err").textContent = errText(e); });
+    }, function (e) { busy = false; delete b.dataset.state; b.textContent = payLabel(); $("err").textContent = errText(e); });
   });
 
   /* ---------- 2. pay ---------- */
@@ -296,8 +307,9 @@
     $("doneLines").innerHTML = (o.items || []).map(function (l) { var p = DC.byId(l.id) || {}; return lineHtml(l.name + (l.free ? " (gift)" : ""), l.qty, l.price_fils, p.image, l.free); }).join("");
     var giftv = (o.items || []).filter(function (l) { return l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0), off = Math.max(0, (o.discount_fils || 0) - giftv);
     $("doneTotals").innerHTML = (off ? '<div class="sum__save"><span>Promo</span><span>−' + bd(off) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" +
-      '<div class="sum__total"><span>Paid</span><span>' + bd(o.amount_fils) + "</span></div>";
-    $("doneMsg").textContent = ((DC.store || {}).delivery_text || "We'll message you before we deliver.");
+      '<div class="sum__total"><span>' + (o.cash ? "Pay in cash" : "Paid") + "</span><span>" + bd(o.amount_fils) + "</span></div>";
+    $("doneBadge").textContent = o.cash ? "Order placed · cash on delivery" : "Payment confirmed";
+    $("doneMsg").textContent = (o.cash ? "Please have " + bd(o.amount_fils) + " in cash ready when we arrive. " : "") + ((DC.store || {}).delivery_text || "We'll message you before we deliver.");
   }
 
   /* ---------- come back to an order that was waiting for payment ---------- */

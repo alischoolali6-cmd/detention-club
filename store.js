@@ -92,6 +92,9 @@
     return true;
   }
   function lines() { return Object.keys(cart).map(function (k) { var p = byId(k); return p ? { id: p.id, p: p, qty: cart[k] } : null; }).filter(Boolean); }
+  function onSale(p) { return p && p.was_fils && p.was_fils > p.price_fils; }
+  function salePct(p) { return onSale(p) ? Math.round((1 - p.price_fils / p.was_fils) * 100) : 0; }
+  function priceHtml(p) { return '<span class="price">' + bd(p.price_fils) + "</span>" + (onSale(p) ? ' <s class="was">' + bd(p.was_fils) + "</s>" : ""); }
   function minOrder() { return (store && store.min_order_fils) || 2000; }
   function count() { return Object.keys(cart).reduce(function (a, k) { return a + cart[k]; }, 0); }
   function subtotal() { return lines().reduce(function (a, l) { return a + l.p.price_fils * l.qty; }, 0); }
@@ -102,7 +105,7 @@
     var el = $("#bar"); if (!el) return;
     el.className = "bar";
     el.innerHTML = '<div class="wrap bar__in"><a class="brand" href="index.html" aria-label="Detention Club home">Detention Club</a>' +
-      '<nav class="nav" aria-label="Main"><a href="index.html"' + (active === "home" ? ' aria-current="page"' : "") + '>Home</a><a href="shop.html"' + (active === "shop" ? ' aria-current="page"' : "") + '>Shop</a><a href="index.html#how">How it works</a><a href="track.html"' + (active === "track" ? ' aria-current="page"' : "") + '>Track order</a><a href="index.html#faq">Help</a></nav>' +
+      '<nav class="nav" aria-label="Main"><a href="index.html"' + (active === "home" ? ' aria-current="page"' : "") + '>Home</a><a href="shop.html"' + (active === "shop" ? ' aria-current="page"' : "") + '>Shop</a><a href="about.html"' + (active === "about" ? ' aria-current="page"' : "") + '>About</a><a href="index.html#how">How it works</a><a href="track.html"' + (active === "track" ? ' aria-current="page"' : "") + '>Track order</a><a href="index.html#faq">Help</a></nav>' +
       '<div class="bar__end"><a class="icon-btn" href="track.html" aria-label="Track order" title="Track order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></a>' +
       '<button class="cart-btn" id="cartBtn" type="button" aria-label="Open cart">' + ICON.bag + '<span class="cart-btn__label">Cart</span><span class="cart-btn__n" id="cartN">0</span></button></div></div>';
     $("#cartBtn").addEventListener("click", openCart);
@@ -116,9 +119,9 @@
     el.innerHTML = '<div class="wrap"><div class="foot__big" aria-hidden="true">Detention Club</div><div class="foot__grid"><div><a class="brand" href="index.html">Detention Club</a>' +
       '<p style="margin-top:10px;max-width:34ch">Squishies, fidgets and fun stuff, picked by a student in Bahrain and delivered to your door.</p></div>' +
       '<div><h3>Shop</h3><a href="shop.html">All toys</a><a href="shop.html#cat=squish" data-cat="squish">Squishies</a><a href="shop.html#cat=fidget" data-cat="fidget">Fidgets &amp; desk</a><a href="shop.html#cat=fun" data-cat="fun">Fun &amp; party</a></div>' +
-      '<div><h3>Orders</h3><a href="track.html">Track your order</a><a href="index.html#how">Delivery &amp; payment</a><a href="index.html#faq">Help</a><a href="terms.html">Terms &amp; privacy</a></div>' +
+      '<div><h3>Orders</h3><a href="track.html">Track your order</a><a href="index.html#how">Delivery &amp; payment</a><a href="index.html#faq">Help</a><a href="about.html">Our story</a><a href="terms.html">Terms &amp; privacy</a></div>' +
       '<div><h3>Contact</h3><a href="' + INSTAGRAM + '" target="_blank" rel="noopener">Instagram @detention_club67</a><a href="mailto:' + EMAIL + '">' + EMAIL + "</a></div></div>" +
-      '<div class="foot__base"><span>© ' + new Date().getFullYear() + " Detention Club, Bahrain</span><span>Delivery across Bahrain · Benefit payments · <a href=\"admin.html\" style=\"display:inline;padding:0;text-decoration:underline\">Admin</a></span></div></div>";
+      '<div class="foot__base"><span>© ' + new Date().getFullYear() + " Detention Club, Bahrain</span><span>Delivery across Bahrain · Benefit or cash · <a href=\"admin.html\" style=\"display:inline;padding:0;text-decoration:underline\">Admin</a></span></div></div>";
     el.addEventListener("click", function (e) { var a = e.target.closest("[data-cat]"); if (a && window.DCShop) { e.preventDefault(); window.DCShop.setCat(a.dataset.cat); } });
   }
 
@@ -171,7 +174,7 @@
       (imgs.length > 1 ? '<div class="pv__thumbs">' + imgs.map(function (s, i) { return '<button data-img="' + esc(s) + '" aria-current="' + (i === 0) + '" aria-label="Photo ' + (i + 1) + '"><img src="' + esc(s) + '" alt=""></button>'; }).join("") + "</div>" : "") + "</div>" +
       '<div class="pv__info"><span class="pv__cat">' + esc(catName(p.category)) + (isBest(p) ? ' <span class="best-tag">Best seller</span>' : "") + "</span>" +
       '<h2 id="pvTitle">' + esc(p.name) + '</h2><div class="card__meta">' + stars(p.rating, p.reviews) + (p.sold >= 5 ? '<span>· ' + p.sold + " sold</span>" : "") + "</div>" +
-      '<div class="pv__price">' + bd(p.price_fils) + "</div>" +
+      '<div class="pv__price">' + bd(p.price_fils) + (onSale(p) ? ' <s class="was">' + bd(p.was_fils) + '</s> <span class="save">Save ' + salePct(p) + "%</span>" : "") + "</div>" +
       (max > 0 ? '<div class="pv__buy"><div class="qty" aria-label="Quantity"><button data-q="-1" aria-label="Less">−</button><output id="pvQ">1</output><button data-q="1" aria-label="More">+</button></div>' +
         '<button class="btn btn--accent" data-add data-autofocus>' + ICON.bag + " Add to cart</button></div>"
         : '<button class="btn btn--block" disabled>Sold out</button>') +
@@ -179,7 +182,7 @@
       (feats.length ? '<ul style="margin:0;padding-left:1.1rem;color:var(--color-ink-2)">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") +
       '<dl class="specs">' + specs.map(function (s) { return "<dt>" + esc(s[0]) + "</dt><dd>" + esc(s[1]) + "</dd>"; }).join("") + "</dl>" +
       '<div class="pv__assure"><span><b>Delivery to your door</b> in ' + esc((store && store.delivery_days) || "1 to 2 days") + (fee != null ? ", from " + bd(fee) + " depending on your block" : ", fee depends on your block") + ".</span>" +
-      "<span><b>Pay with Benefit.</b> Upload your payment screenshot and our AI confirms it in seconds.</span></div>" +
+      "<span><b>Pay by Benefit or cash.</b> Pay now with BenefitPay, or pay cash when your toys arrive.</span></div>" +
       '<section class="reviews" aria-label="Reviews"><h3>Reviews <button class="link" data-write>Write a review</button></h3><form id="rvForm" hidden style="display:grid;gap:10px"></form><div id="rvList"><div class="skel" style="aspect-ratio:auto;height:48px"></div></div></section>' +
       "</div></div>";
     var setQ = function (n) { q = Math.max(1, Math.min(max, n)); var o = pvEl.querySelector("#pvQ"); if (o) o.textContent = q; var bs = pvEl.querySelectorAll("[data-q]"); if (bs.length) { bs[0].disabled = q <= 1; bs[1].disabled = q >= max; } };
@@ -283,7 +286,7 @@
   function fmt(t) { return esc(t).replace(/\[([^\]]{1,80})\]\(#p-(\d+)\)/g, '<a href="#p-$2">$1</a>').replace(/\*\*([^*]{1,120})\*\*/g, "<b>$1</b>"); }
   function drawAsk(typing) {
     var log = $("#askLog"); if (!log) return;
-    var hello = '<div class="msg msg--bot">Hi! I can help you pick a toy, check prices and stock, or explain delivery and Benefit payment. What are you looking for?</div>';
+    var hello = '<div class="msg msg--bot">Hi! I can help you pick a toy, check prices and stock, or explain delivery and payment (Benefit or cash). What are you looking for?</div>';
     log.innerHTML = hello + askLog.map(function (m) { return '<div class="msg ' + (m.role === "user" ? "msg--me" : "msg--bot") + '">' + (m.role === "user" ? esc(m.content) : fmt(m.content)) + "</div>"; }).join("") +
       (typing ? '<div class="msg msg--bot msg--typing" aria-label="Assistant is typing"><i></i><i></i><i></i></div>' : "");
     $("#askSugs").innerHTML = askLog.length ? "" : ["What's your best squishy?", "How much is delivery?", "How do I pay?", "Something under 1 BD"].map(function (s) { return '<button type="button">' + esc(s) + "</button>"; }).join("");
@@ -310,7 +313,7 @@
     hash();
   }
 
-  window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, minOrder: minOrder, toast: toast, track: track, vid: vid,
+  window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, minOrder: minOrder, onSale: onSale, salePct: salePct, priceHtml: priceHtml, toast: toast, track: track, vid: vid,
     onStore: onStore, fresh: fresh, get store() { return store; }, products: products, byId: byId, maxQty: maxQty,
     cart: { add: addToCart, set: setQty, lines: lines, count: count, subtotal: subtotal, clear: clearCart, onChange: function (f) { cartFns.push(f); }, get raw() { return cart; } },
     openProduct: openProduct, openCart: openCart, closeSheet: closeSheet, boot: boot, INSTAGRAM: INSTAGRAM, EMAIL: EMAIL };

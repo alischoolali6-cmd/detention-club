@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shop · Detention Club</title>
-<meta name="description" content="Shop squishies, fidgets and fun toys online. Delivery across Bahrain, priced by your block. Pay with Benefit and get your order confirmed in seconds.">
+<meta name="description" content="Shop squishies, fidgets and fun toys online. Delivery across Bahrain, priced by your block. Pay by Benefit or cash on delivery.">
 <meta name="theme-color" content="#efe6d8">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://ghxdhdmtaeeymzdcdinu.supabase.co" crossorigin>
@@ -17,7 +17,7 @@
   <section class="intro">
     <div class="wrap">
       <h1>The shop</h1>
-      <p>Tap a toy to see photos, details and reviews. Prices include everything except delivery.</p>
+      <p>National Day is over, so everything left is on sale. Tap a toy to see photos and details. Pay by Benefit or cash on delivery.</p>
     </div>
   </section>
 
@@ -66,11 +66,11 @@
 
   function card(p, i, best) {
     var out = p.stock != null && p.stock <= 0, inCart = DC.cart.raw[p.id];
-    var badge = out ? '<span class="badge">Sold out</span>' : DC.isBest(p) ? '<span class="badge">Best seller</span>' : "";
+    var badge = (out ? '<span class="badge">Sold out</span>' : DC.isBest(p) ? '<span class="badge">Best seller</span>' : "") + (!out && DC.onSale(p) ? '<span class="badge badge--sale">−' + DC.salePct(p) + "%</span>" : "");
     return '<article class="card' + (out ? " is-out" : "") + '">' +
       '<button class="card__img" data-view="' + p.id + '" aria-label="View ' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" width="400" height="500"' + (i < 4 ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">' + badge + "</button>" +
       '<div class="card__body"><button class="card__name" data-view="' + p.id + '">' + esc(p.name) + '</button><div class="card__meta">' + (p.reviews ? DC.stars(p.rating, p.reviews) : "") + (out ? "" : DC.stockText(p)) + "</div>" +
-      '<div class="card__row"><span class="price">' + bd(p.price_fils) + "</span>" +
+      '<div class="card__row"><span class="pricebox">' + DC.priceHtml(p) + "</span>" +
       (out ? '<button class="add" disabled aria-label="Sold out">' + DC.ICON.plus + '</button>' : '<button class="add' + (inCart ? " is-done" : "") + '" data-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">' + (inCart ? DC.ICON.check + " " + inCart + " in cart" : DC.ICON.plus + " Add") + "</button>") + "</div></div></article>";
   }
   function drawGrid() {
