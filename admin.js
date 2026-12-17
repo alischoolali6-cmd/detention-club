@@ -322,7 +322,7 @@
     var views = {}; evIn(30).forEach(function (e) { if (e.type === "product" && e.product_id) views[e.product_id] = (views[e.product_id] || 0) + 1; });
     $("pList").innerHTML = items.map(function (p) {
       var rv = reviews.filter(function (r) { return r.product_id === p.id && r.approved; }), avg = rv.length ? (rv.reduce(function (a, r) { return a + r.rating; }, 0) / rv.length).toFixed(1) : null;
-      return '<tr class="is-click" data-p="' + p.id + '"><td><div style="display:flex;gap:10px;align-items:center"><img src="' + esc(p.image || "") + '" alt="" style="width:40px;height:40px;object-fit:contain;border:var(--rule);border-radius:var(--radius-sm);background:var(--color-paper)"><span><b>' + esc(p.name) + "</b>" + (p.featured ? ' <span class="pill">Featured</span>' : "") + "</span></div></td><td>" + esc(CATS[p.category] || p.category || "–") +
+      return '<tr class="is-click" data-p="' + p.id + '"><td><div style="display:flex;gap:10px;align-items:center"><img src="' + esc(p.image || "") + '" alt="" style="width:40px;height:40px;object-fit:contain;border:var(--rule);border-radius:var(--radius-sm);background:var(--color-paper)"><span><b>' + esc(p.name) + "</b>" + (p.featured ? ' <span class="pill">Best seller</span>' : "") + "</span></div></td><td>" + esc(CATS[p.category] || p.category || "–") +
         '</td><td class="r">' + bd(p.price_fils) + '</td><td class="r">' + (p.stock == null ? '<span class="muted">Not counted</span>' : p.stock === 0 ? '<span style="color:var(--color-bad);font-weight:650">Sold out</span>' : p.stock) + '</td><td class="r">' + soldOf(p.id) + '</td><td class="r">' + (views[p.id] || 0) +
         "</td><td>" + (avg ? "★ " + avg + " (" + rv.length + ")" : '<span class="muted">–</span>') + "</td><td>" + (p.active ? "Yes" : '<span class="muted">Hidden</span>') + "</td></tr>";
     }).join("");
@@ -346,7 +346,7 @@
       '<label class="field full">Features <small>one per line</small><textarea name="features" maxlength="1000">' + v("features") + "</textarea></label>" +
       '<label class="field full">Main photo <small>path, e.g. images/butter-squishy.jpg</small><input name="image" maxlength="200" value="' + v("image") + '"></label>' +
       '<label class="field full">More photos <small>one path per line</small><textarea name="images">' + esc((p.images || []).join("\n")) + "</textarea></label>" +
-      '<label class="check"><input type="checkbox" name="featured"' + (p.featured ? " checked" : "") + "><span>Featured on the home page</span></label>" +
+      '<label class="check"><input type="checkbox" name="featured"' + (p.featured ? " checked" : "") + "><span>Best seller (shown in Best sellers on the home page)</span></label>" +
       '<label class="check"><input type="checkbox" name="active"' + (p.active ? " checked" : "") + "><span>Shown in the shop</span></label>" +
       '<p class="err full" id="pfErr" role="alert"></p><div class="full" style="display:flex;gap:8px"><button class="btn btn--sm">Save product</button><button type="button" class="btn btn--ghost btn--sm" id="pfX">Cancel</button></div></form>');
     $("pfX").addEventListener("click", closeDrawer);

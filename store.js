@@ -23,6 +23,12 @@
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
   };
   function stars(r, n) { return n ? '<span class="stars">' + ICON.star + "<b>" + Number(r).toFixed(1) + '</b><span class="muted">(' + n + ")</span></span>" : '<span class="muted">No reviews yet</span>'; }
+  // best sellers: the ones that really sold most; until sales are recorded, the ones the shop marks in admin
+  function isBest(p) {
+    var ps = products(), sold = ps.filter(function (x) { return x.sold > 0; });
+    if (sold.length >= 3) return sold.sort(function (a, b) { return b.sold - a.sold; }).slice(0, 4).some(function (x) { return x.id === p.id; });
+    return !!p.featured;
+  }
   function stockText(p) {
     if (p.stock == null) return "";
     if (p.stock <= 0) return '<span class="stock stock--out">Sold out</span>';
@@ -162,15 +168,14 @@
     pvEl.innerHTML = '<button class="icon-btn close-x" data-close aria-label="Close">' + ICON.x + '</button><div class="pv">' +
       '<div class="pv__media"><div class="pv__main"><img id="pvImg" src="' + esc(imgs[0]) + '" alt="' + esc(p.name) + '"></div>' +
       (imgs.length > 1 ? '<div class="pv__thumbs">' + imgs.map(function (s, i) { return '<button data-img="' + esc(s) + '" aria-current="' + (i === 0) + '" aria-label="Photo ' + (i + 1) + '"><img src="' + esc(s) + '" alt=""></button>'; }).join("") + "</div>" : "") + "</div>" +
-      '<div class="pv__info"><span class="pv__cat">' + esc(catName(p.category)) + "</span>" +
+      '<div class="pv__info"><span class="pv__cat">' + esc(catName(p.category)) + (isBest(p) ? ' <span class="best-tag">Best seller</span>' : "") + "</span>" +
       '<h2 id="pvTitle">' + esc(p.name) + '</h2><div class="card__meta">' + stars(p.rating, p.reviews) + (p.sold >= 5 ? '<span>· ' + p.sold + " sold</span>" : "") + "</div>" +
       '<div class="pv__price">' + bd(p.price_fils) + "</div>" +
       (p.description ? '<p class="pv__desc">' + esc(p.description) + "</p>" : "") +
       (feats.length ? '<ul style="margin:0;padding-left:1.1rem;color:var(--color-ink-2)">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") +
       '<dl class="specs">' + specs.map(function (s) { return "<dt>" + esc(s[0]) + "</dt><dd>" + esc(s[1]) + "</dd>"; }).join("") + "</dl>" +
       (max > 0 ? '<div class="pv__buy"><div class="qty" aria-label="Quantity"><button data-q="-1" aria-label="Less">−</button><output id="pvQ">1</output><button data-q="1" aria-label="More">+</button></div>' +
-        '<button class="btn" data-add data-autofocus>' + ICON.bag + " Add to cart</button></div>" +
-        '<button class="btn btn--accent btn--block" data-buy>Buy now</button>'
+        '<button class="btn btn--accent" data-add data-autofocus>' + ICON.bag + " Add to cart</button></div>"
         : '<button class="btn btn--block" disabled>Sold out</button>') +
       '<div class="pv__assure"><span><b>Delivery to your door</b> in ' + esc((store && store.delivery_days) || "1 to 2 days") + (fee != null ? ", from " + bd(fee) + " depending on your block" : ", fee depends on your block") + ".</span>" +
       "<span><b>Pay with Benefit.</b> Upload your payment screenshot and our AI confirms it in seconds.</span></div>" +
@@ -304,7 +309,7 @@
     hash();
   }
 
-  window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, toast: toast, track: track, vid: vid,
+  window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, toast: toast, track: track, vid: vid,
     onStore: onStore, fresh: fresh, get store() { return store; }, products: products, byId: byId, maxQty: maxQty,
     cart: { add: addToCart, set: setQty, lines: lines, count: count, subtotal: subtotal, clear: clearCart, onChange: function (f) { cartFns.push(f); }, get raw() { return cart; } },
     openProduct: openProduct, openCart: openCart, closeSheet: closeSheet, boot: boot, INSTAGRAM: INSTAGRAM, EMAIL: EMAIL };

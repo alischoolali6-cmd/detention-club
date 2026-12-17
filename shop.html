@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shop · Detention Club</title>
 <meta name="description" content="Shop squishies, fidgets and fun toys online. Delivery across Bahrain, priced by your block. Pay with Benefit and get your order confirmed in seconds.">
-<meta name="theme-color" content="#1f3a30">
+<meta name="theme-color" content="#e6f5ee">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://ghxdhdmtaeeymzdcdinu.supabase.co" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -57,7 +57,7 @@
     var out = function (p) { return p.stock != null && p.stock <= 0 ? 1 : 0; };
     list.sort(function (a, b) {
       return (out(a) - out(b)) || (sort === "low" ? a.price_fils - b.price_fils : sort === "high" ? b.price_fils - a.price_fils :
-        sort === "best" ? b.sold - a.sold : sort === "rated" ? ((b.rating || 0) - (a.rating || 0)) || (b.reviews - a.reviews) : 0);
+        sort === "best" ? (DC.isBest(b) - DC.isBest(a)) || (b.sold - a.sold) : sort === "rated" ? ((b.rating || 0) - (a.rating || 0)) || (b.reviews - a.reviews) : 0);
     });
     if (sort === "featured") list.sort(function (a, b) { return (out(a) - out(b)) || rankFeatured(a, b); });
     return list;
@@ -66,7 +66,7 @@
 
   function card(p, i, best) {
     var out = p.stock != null && p.stock <= 0, inCart = DC.cart.raw[p.id];
-    var badge = out ? '<span class="badge">Sold out</span>' : best.indexOf(p.id) > -1 ? '<span class="badge">Best seller</span>' : "";
+    var badge = out ? '<span class="badge">Sold out</span>' : DC.isBest(p) ? '<span class="badge">Best seller</span>' : "";
     return '<article class="card' + (out ? " is-out" : "") + '">' +
       '<button class="card__img" data-view="' + p.id + '" aria-label="View ' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" width="400" height="500"' + (i < 4 ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">' + badge + "</button>" +
       '<div class="card__body"><button class="card__name" data-view="' + p.id + '">' + esc(p.name) + '</button><div class="card__meta">' + (p.reviews ? DC.stars(p.rating, p.reviews) : "") + (out ? "" : DC.stockText(p)) + "</div>" +

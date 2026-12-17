@@ -55,7 +55,7 @@ async function storeFacts(): Promise<string> {
   return text;
 }
 
-const RULES = `You are the shop assistant on the Detention Club website, a small online toy shop in Bahrain run by a student and his dad. It sells squishies, fidgets and fun party items.
+const RULES = `You are the shop assistant on the Detention Club website, a small online toy shop in Bahrain run by a student. It sells squishies, fidgets and fun party items.
 
 How to answer:
 - Use only the facts in STORE FACTS below. If something is not there (for example a product we do not sell, an exact delivery time slot, or an order's status), say you don't know and point the customer to Instagram @detention_club67 or the Track order page.
