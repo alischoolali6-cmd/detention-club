@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Detention Club · Squishies, fidgets &amp; fun toys delivered in Bahrain</title>
 <meta name="description" content="Shop squishies, fidgets and fun toys online. Delivery across Bahrain, priced by your block. Pay with Benefit and get your order confirmed in seconds.">
-<meta name="theme-color" content="#e6f5ee">
+<meta name="theme-color" content="#efe6d8">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://ghxdhdmtaeeymzdcdinu.supabase.co" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -19,7 +19,7 @@
       <div class="hero__text">
         <h1>Squeeze it. <span>Spin it.</span> Love it.</h1>
         <p class="hero__lede">Squishies, fidgets and party toys from Detention Club, a small shop run by a student in Bahrain. Delivered to your door in 1 to 2 days.</p>
-        <div class="hero__cta"><a class="btn btn--accent btn--lg" href="shop.html">Shop all toys</a><a class="btn btn--ghost btn--lg" href="#best">See best sellers</a></div>
+        <div class="hero__cta"><a class="btn btn--accent btn--lg" href="shop.html">Shop all toys</a><a class="btn btn--ghost btn--lg" href="track.html">Track an order</a></div>
       </div>
       <a class="spot" id="spot" href="shop.html"><div class="skel" style="border-radius:0;aspect-ratio:auto;height:100%"></div></a>
     </div>
@@ -27,16 +27,9 @@
 
   <nav class="wrap bubbles" id="bubbles" aria-label="Shop by type"></nav>
 
-  <section class="section" id="best" style="padding-top:var(--space-xl)">
+  <section class="section" id="more" style="padding-top:var(--space-xl)">
     <div class="wrap">
-      <div class="head"><div><h2>Best sellers</h2><p>The toys everyone keeps coming back for.</p></div><a class="link" href="shop.html">See all toys</a></div>
-      <div class="best" id="bestList"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
-    </div>
-  </section>
-
-  <section class="section" id="more" style="padding-top:0">
-    <div class="wrap">
-      <div class="head"><div><h2>More to squeeze</h2></div><a class="btn btn--sm" href="shop.html" id="moreBtn">See all toys</a></div>
+      <div class="head"><div><h2>Our toys</h2></div><a class="btn btn--sm" href="shop.html" id="moreBtn">See all toys</a></div>
       <div class="grid" id="moreGrid"></div>
     </div>
   </section>
@@ -100,16 +93,8 @@
       return '<a class="bubble" href="shop.html#cat=' + encodeURIComponent(c) + '"><span class="bubble__img"><img src="' + esc(pick.image) + '" alt="" loading="lazy"></span>' + esc(DC.catName(c)) + "<small>" + list.length + "</small></a>";
     }).join("");
   }
-  function drawBest() {
-    var ps = bests().slice(0, 4);
-    $("best").hidden = !ps.length;
-    $("bestList").innerHTML = ps.map(function (p, i) {
-      return '<a class="rank" href="shop.html#p-' + p.id + '"><span class="rank__n" aria-hidden="true">#' + (i + 1) + '</span><span class="card__img"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy"></span><span class="rank__body"><b>' + esc(p.name) + "</b><span>" + bd(p.price_fils) + "</span></span></a>";
-    }).join("");
-  }
   function drawMore() {
-    var best = bests().map(function (p) { return p.id; });
-    var all = DC.products(), ps = all.filter(function (p) { return inStock(p) && best.indexOf(p.id) < 0; }).slice(0, 8);
+    var all = DC.products(), ps = all.filter(inStock).slice(0, 8);
     $("moreBtn").textContent = "See all " + all.length + " toys";
     $("moreGrid").innerHTML = ps.map(function (p) {
       return '<a class="card" href="shop.html#p-' + p.id + '" style="text-decoration:none"><span class="card__img"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy"></span><span class="card__body"><span class="card__name">' + esc(p.name) + '</span><span class="price">' + bd(p.price_fils) + "</span></span></a>";
@@ -127,7 +112,7 @@
     }).join("");
   }
   var painted = false;
-  DC.onStore(function (s) { drawSpot(); drawBubbles(); drawBest(); drawMore(); drawFacts(s); painted = true; });
+  DC.onStore(function (s) { drawSpot(); drawBubbles(); drawMore(); drawFacts(s); painted = true; });
   DC.fresh.then(function (s) { if (!s && !painted) $("moreGrid").innerHTML = '<div class="empty" style="grid-column:1/-1">We couldn\'t load the toys. Check your internet and refresh the page.</div>'; });
   window.DCShop = { setCat: function (c) { location.href = "shop.html#cat=" + encodeURIComponent(c); } };
 })();

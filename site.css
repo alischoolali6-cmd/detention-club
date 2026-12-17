@@ -1,5 +1,5 @@
-/* Hallmark · macrostructure: Spotlight home + catalogue shop · tone: bright, playful-retail · anchor hue: orange 42° on mint 168°
- * theme: custom · vibe: "fresh mint, bright orange, white cards" · page oklch(95.5% 0.035 168) · accent oklch(64% 0.2 42)
+/* Hallmark · macrostructure: Spotlight home + catalogue shop · tone: bright, playful-retail · anchor hue: orange 42° on beige 80°
+ * theme: custom · vibe: "fresh mint, bright orange, white cards" · page oklch(95.5% 0.035 80) · accent oklch(64% 0.2 42)
  * display: Big Shoulders Display · body: Hanken Grotesk · mono: IBM Plex Mono
  * axes: light / display-condensed / warm · nav: N1b · footer: Ft4 dense colophon
  * Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V5
@@ -8,10 +8,10 @@
 
 /* Two surfaces. :root = white cards and sheets. body = the mint page. */
 :root {
-  --mint: oklch(95.5% 0.035 168);
-  --mint-2: oklch(91.5% 0.055 168);
-  --mint-line: oklch(86% 0.05 168);
-  --white: oklch(99.6% 0.003 168);
+  --mint: oklch(93.5% 0.028 80);
+  --mint-2: oklch(89.5% 0.038 78);
+  --mint-line: oklch(84% 0.04 76);
+  --white: oklch(99.3% 0.006 85);
   --ink: oklch(22% 0.02 210);
   --orange: oklch(64% 0.2 42);
   --orange-hover: oklch(59% 0.2 40);
@@ -19,20 +19,20 @@
   /* older names, kept so every component keeps working */
   --board: var(--mint); --board-deep: var(--mint-2); --board-raise: var(--white); --board-line: var(--mint-line);
   --chalk: var(--white); --chalk-2: oklch(42% 0.02 210); --chalk-3: oklch(52% 0.02 200);
-  --cream: var(--white); --cream-2: oklch(96.5% 0.012 168); --cream-3: oklch(92% 0.02 168);
+  --cream: var(--white); --cream-2: oklch(96.5% 0.012 80); --cream-3: oklch(92% 0.02 80);
   --pencil: var(--orange); --pencil-hover: var(--orange-hover); --green-ink: var(--ink);
 
   --color-paper: var(--white);
   --color-paper-2: var(--cream-2);
   --color-paper-3: var(--cream-3);
   --color-card: var(--white);
-  --color-tile: oklch(97.5% 0.012 168);
+  --color-tile: oklch(97.5% 0.012 80);
   --color-ink: var(--ink);
   --color-ink-soft: oklch(32% 0.02 210);
   --color-ink-2: oklch(42% 0.02 210);
   --color-ink-3: oklch(55% 0.02 200);
-  --color-line: oklch(90% 0.02 168);
-  --color-line-strong: oklch(80% 0.03 168);
+  --color-line: oklch(90% 0.02 80);
+  --color-line-strong: oklch(80% 0.03 80);
   --color-accent: var(--orange);
   --color-accent-hover: var(--orange-hover);
   --color-accent-soft: var(--orange-soft);
@@ -48,7 +48,7 @@
   --color-focus: oklch(55% 0.15 250);
   --color-focus-glow: oklch(55% 0.15 250 / 0.22);
   --color-scrim: oklch(22% 0.02 210 / 0.45);
-  --color-veil: oklch(99.6% 0.003 168 / 0.9);
+  --color-veil: oklch(99.6% 0.003 80 / 0.9);
 
   --font-display: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
   --font-body: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
@@ -77,20 +77,20 @@ body {
   --color-paper-2: var(--mint-2);
   --color-paper-3: var(--mint-line);
   --color-line: var(--mint-line);
-  --color-line-strong: oklch(76% 0.06 168);
-  --color-veil: oklch(95.5% 0.035 168 / 0.9);
+  --color-line-strong: oklch(74% 0.05 72);
+  --color-veil: oklch(93.5% 0.028 80 / 0.9);
 }
 /* white surfaces reset the page values */
 .sheet, .panel, .ask, .done__code, .checking__box, .letter, .card__img, .tile, .pin, .spot, .info, dialog {
   --color-paper: var(--white);
   --color-paper-2: var(--cream-2);
   --color-paper-3: var(--cream-3);
-  --color-line: oklch(90% 0.02 168);
-  --color-line-strong: oklch(80% 0.03 168);
-  --color-veil: oklch(99.6% 0.003 168 / 0.9);
+  --color-line: oklch(90% 0.02 80);
+  --color-line-strong: oklch(80% 0.03 80);
+  --color-veil: oklch(99.6% 0.003 80 / 0.9);
   color: var(--color-ink);
 }
-body.adm-body { --color-paper: var(--white); --color-paper-2: var(--cream-2); --color-line: oklch(90% 0.02 168); }
+body.adm-body { --color-paper: var(--white); --color-paper-2: var(--cream-2); --color-line: oklch(90% 0.02 80); }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
