@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Detention Club · Squishies, fidgets &amp; fun toys delivered in Bahrain</title>
 <meta name="description" content="Shop squishies, fidgets and fun toys online. Delivery across Bahrain, priced by your block. Pay with Benefit and get your order confirmed in seconds.">
-<meta name="theme-color" content="#fdfdfd">
+<meta name="theme-color" content="#1f3a30">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://ghxdhdmtaeeymzdcdinu.supabase.co" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -14,28 +14,47 @@
 <header id="bar"></header>
 
 <main>
-  <section class="intro">
-    <div class="wrap">
-      <h1>Small toys, chosen with care. Delivered across Bahrain.</h1>
-      <p>Squishies, fidgets and party things picked by a student and his dad. Pay with Benefit, and we bring them to your door.</p>
+  <section class="hero">
+    <div class="wrap hero__grid">
+      <div>
+        <h1>Stay after school <span>for the good stuff.</span></h1>
+        <p class="hero__lede">Detention Club is a small toy shop run by a student and his dad in Bahrain. Squishies, fidgets and party things, delivered to your door.</p>
+        <div class="hero__cta"><a class="btn btn--accent btn--lg" href="shop.html">Enter the shop</a><a class="btn btn--ghost btn--lg" href="track.html">Track an order</a></div>
+        <div class="hero__facts">
+          <div><b id="hfCount">—</b><span>toys in stock</span></div>
+          <div><b id="hfDays">1–2 days</b><span>delivery</span></div>
+          <div><b>Benefit</b><span>pay in seconds</span></div>
+        </div>
+      </div>
+      <div class="board" id="board" aria-label="Popular toys"></div>
     </div>
   </section>
 
-  <section class="section" id="shop" style="padding-top:0">
+  <section class="section" id="drawers" style="padding-top:var(--space-xl)">
     <div class="wrap">
-      <h2 class="vh">Shop</h2>
-      <div class="tools">
-        <div class="chips" id="chips" role="group" aria-label="Category"></div>
-        <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="vh">Search toys</span><input id="q" type="search" placeholder="Search toys" autocomplete="off"></label>
-        <label><span class="vh">Sort</span><select class="sort" id="sort"><option value="featured">Featured</option><option value="best">Best sellers</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="rated">Top rated</option></select></label>
-      </div>
-      <div class="grid" id="grid" aria-live="polite">
-        <div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>
+      <div class="head"><div><h2>Pick a drawer</h2><p>Three kinds of toys. Open one to see everything inside.</p></div></div>
+      <div class="drawers" id="drawerList"></div>
+    </div>
+  </section>
+
+  <section class="section" id="popular" style="padding-top:0">
+    <div class="wrap">
+      <div class="head"><div><h2>Popular right now</h2></div><a class="link" href="shop.html">See all toys</a></div>
+      <div class="grid" id="popGrid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+    </div>
+  </section>
+
+  <section class="story">
+    <div class="wrap story__in">
+      <h2>Made by a student, <span>not a factory.</span></h2>
+      <div>
+        <p>We are a dad and son running a small shop from Bahrain. Every toy here is one we picked ourselves, and we deliver to your door anywhere in the country.</p>
+        <p>Questions? Ask the assistant at the bottom of the page or message us on <a href="https://www.instagram.com/detention_club67/" target="_blank" rel="noopener">Instagram</a>.</p>
       </div>
     </div>
   </section>
 
-  <section class="section section--tint" id="how">
+  <section class="section " id="how">
     <div class="wrap">
       <div class="head"><div><h2>How ordering works</h2><p>No account, no app. The whole thing takes about two minutes.</p></div></div>
       <ol class="steps" style="padding:0;margin:0">
@@ -78,70 +97,48 @@
 (function () {
   "use strict";
   var esc = DC.esc, bd = DC.bd, $ = function (id) { return document.getElementById(id); };
-  DC.boot("shop");
-  var cat = "all", q = "", sort = "featured", painted = false;
+  var ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  DC.boot("home");
+  var inStock = function (p) { return !(p.stock != null && p.stock <= 0); };
+  function rank(a, b) { return (b.featured - a.featured) || (b.sold - a.sold) || 0; }
 
-  function rankFeatured(a, b) { return (b.featured - a.featured) || (b.sold - a.sold) || 0; }
-  function filtered() {
-    var list = DC.products().slice(), s = q.toLowerCase();
-    if (cat !== "all") list = list.filter(function (p) { return p.category === cat; });
-    if (s) list = list.filter(function (p) { return (p.name + " " + (p.description || "") + " " + DC.catName(p.category)).toLowerCase().indexOf(s) > -1; });
-    var out = function (p) { return p.stock != null && p.stock <= 0 ? 1 : 0; };
-    list.sort(function (a, b) {
-      return (out(a) - out(b)) || (sort === "low" ? a.price_fils - b.price_fils : sort === "high" ? b.price_fils - a.price_fils :
-        sort === "best" ? b.sold - a.sold : sort === "rated" ? ((b.rating || 0) - (a.rating || 0)) || (b.reviews - a.reviews) : 0);
-    });
-    if (sort === "featured") list.sort(function (a, b) { return (out(a) - out(b)) || rankFeatured(a, b); });
-    return list;
+  function drawBoard() {
+    var ps = DC.products().filter(inStock).sort(rank).slice(0, 3);
+    $("board").innerHTML = ps.map(function (p, i) {
+      return '<a class="pin" href="shop.html#p-' + p.id + '" aria-label="' + esc(p.name) + ", " + bd(p.price_fils) + '"><img src="' + esc(p.image) + '" alt=""' + (i === 0 ? ' fetchpriority="high"' : "") + '><span>' + esc(p.name) + "<i>" + bd(p.price_fils) + "</i></span></a>";
+    }).join("");
   }
-  function bestIds() { return DC.products().filter(function (p) { return p.sold > 0; }).sort(function (a, b) { return b.sold - a.sold; }).slice(0, 3).map(function (p) { return p.id; }); }
-
-  function card(p, i, best) {
-    var out = p.stock != null && p.stock <= 0, inCart = DC.cart.raw[p.id];
-    var badge = out ? '<span class="badge">Sold out</span>' : best.indexOf(p.id) > -1 ? '<span class="badge">Best seller</span>' : "";
-    return '<article class="card' + (out ? " is-out" : "") + '">' +
-      '<button class="card__img" data-view="' + p.id + '" aria-label="View ' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" width="400" height="500"' + (i < 4 ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">' + badge + "</button>" +
-      '<div class="card__body"><button class="card__name" data-view="' + p.id + '">' + esc(p.name) + '</button><div class="card__meta">' + (p.reviews ? DC.stars(p.rating, p.reviews) : "") + (out ? "" : DC.stockText(p)) + "</div>" +
-      '<div class="card__row"><span class="price">' + bd(p.price_fils) + "</span>" +
-      (out ? '<button class="add" disabled aria-label="Sold out">' + DC.ICON.plus + '</button>' : '<button class="add' + (inCart ? " is-done" : "") + '" data-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">' + (inCart ? DC.ICON.check + " " + inCart + " in cart" : DC.ICON.plus + " Add") + "</button>") + "</div></div></article>";
-  }
-  function drawGrid() {
-    var list = filtered(), best = bestIds();
-    $("grid").innerHTML = list.length ? list.map(function (p, i) { return card(p, i, best); }).join("") :
-      '<div class="empty" style="grid-column:1/-1">No toys match "' + esc(q) + '". <button class="link" id="clearQ">Clear search</button></div>';
-    var c = $("clearQ"); if (c) c.addEventListener("click", function () { q = ""; $("q").value = ""; drawGrid(); });
-  }
-  function drawChips() {
+  function drawDrawers() {
     var ps = DC.products(), cats = [];
     ps.forEach(function (p) { if (cats.indexOf(p.category) < 0) cats.push(p.category); });
-    $("chips").innerHTML = [["all", "All", ps.length]].concat(cats.map(function (c) { return [c, DC.catName(c), ps.filter(function (p) { return p.category === c; }).length]; }))
-      .map(function (c) { return '<button class="chip" data-cat="' + esc(c[0]) + '" aria-pressed="' + (cat === c[0]) + '">' + esc(c[1]) + "<small>" + c[2] + "</small></button>"; }).join("");
+    $("drawerList").innerHTML = cats.map(function (c) {
+      var list = ps.filter(function (p) { return p.category === c; }), pick = list.filter(inStock).sort(rank)[0] || list[0];
+      return '<a class="tile" href="shop.html#cat=' + encodeURIComponent(c) + '"><img src="' + esc(pick.image) + '" alt="" loading="lazy"><span class="tile__label"><span style="display:grid;gap:4px;white-space:normal"><b>' + esc(DC.catName(c)) + "</b><span>" + list.length + " toy" + (list.length === 1 ? "" : "s") + '</span></span><span class="tile__go">' + ARROW + "</span></span></a>";
+    }).join("");
+  }
+  function drawPopular() {
+    var ps = DC.products().filter(inStock).sort(function (a, b) { return (b.sold - a.sold) || rank(a, b); }).slice(0, 4);
+    $("popGrid").innerHTML = ps.map(function (p) {
+      return '<a class="card" href="shop.html#p-' + p.id + '" style="text-decoration:none"><span class="card__img"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy"></span><span class="card__body"><span class="card__name">' + esc(p.name) + '</span><span class="price">' + bd(p.price_fils) + "</span></span></a>";
+    }).join("");
   }
   function drawFacts(s) {
+    $("hfCount").textContent = DC.products().filter(inStock).length;
     var days = s.delivery_days || "1 to 2 days";
+    $("hfDays").textContent = days.replace(/ to /, "–");
     $("howDays").textContent = "We message you and deliver in " + days + ". Use your order code to track it any time.";
     $("faqDays").textContent = "Usually " + days + ". We message you on the phone number you give us before we come.";
-    if (s.delivery_default_fils != null) {
-      $("faqFee").textContent = "It depends on your block. Most blocks are " + bd(s.delivery_default_fils) + ". Type your block at checkout and you'll see the exact fee before you pay." + (s.free_delivery_over_fils ? " Delivery is free when your toys cost " + bd(s.free_delivery_over_fils) + " or more." : "");
-    }
+    if (s.delivery_default_fils != null) $("faqFee").textContent = "It depends on your block. Most blocks are " + bd(s.delivery_default_fils) + ". Type your block at checkout and you'll see the exact fee before you pay." + (s.free_delivery_over_fils ? " Delivery is free when your toys cost " + bd(s.free_delivery_over_fils) + " or more." : "");
     var rv = s.recent_reviews || [];
     $("reviews").hidden = rv.length < 1;
     $("quotes").innerHTML = rv.slice(0, 3).map(function (r) {
       return '<figure class="quote" style="margin:0"><span class="stars">' + new Array(r.rating + 1).join(DC.ICON.star) + "</span><p>" + esc(r.comment) + "</p><footer>" + esc(r.name) + " · bought " + esc(r.product) + "</footer></figure>";
     }).join("");
   }
-  DC.onStore(function (s) { drawChips(); drawGrid(); drawFacts(s); painted = true; });
-  DC.cart.onChange(function () { if (painted) drawGrid(); });
-  DC.fresh.then(function (s) { if (!s && !painted) $("grid").innerHTML = '<div class="empty" style="grid-column:1/-1">We couldn\'t load the shop. Check your internet and refresh the page.</div>'; });
-
-  document.addEventListener("click", function (e) {
-    var v = e.target.closest("[data-view]"); if (v) { DC.openProduct(v.dataset.view); return; }
-    var a = e.target.closest("[data-add]"); if (a) { if (DC.cart.add(+a.dataset.add, 1)) DC.toast("Added to your cart"); return; }
-    var c = e.target.closest("#chips [data-cat]"); if (c) { cat = c.dataset.cat; drawChips(); drawGrid(); }
-  });
-  var tq; $("q").addEventListener("input", function () { q = this.value.trim(); drawGrid(); clearTimeout(tq); tq = setTimeout(function () { if (q.length > 1) DC.track("search", null, q); }, 900); });
-  $("sort").addEventListener("change", function () { sort = this.value; drawGrid(); });
-  window.DCShop = { setCat: function (c) { cat = c; drawChips(); drawGrid(); document.getElementById("shop").scrollIntoView({ behavior: "smooth" }); } };
+  var painted = false;
+  DC.onStore(function (s) { drawBoard(); drawDrawers(); drawPopular(); drawFacts(s); painted = true; });
+  DC.fresh.then(function (s) { if (!s && !painted) $("popGrid").innerHTML = '<div class="empty" style="grid-column:1/-1">We couldn\'t load the toys. Check your internet and refresh the page.</div>'; });
+  window.DCShop = { setCat: function (c) { location.href = "shop.html#cat=" + encodeURIComponent(c); } };
 })();
 </script>
 </body>

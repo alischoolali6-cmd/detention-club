@@ -77,7 +77,7 @@
         <h2 id="hSum">Order summary</h2>
         <div id="sumLines"></div>
         <div class="sum" id="sumTotals"></div>
-        <a class="link" href="index.html#shop" id="editCart" style="font-size:var(--text-sm)">Add more toys</a>
+        <a class="link" href="shop.html" id="editCart" style="font-size:var(--text-sm)">Add more toys</a>
       </section>
     </aside>
   </div>
@@ -88,7 +88,7 @@
     <div class="done__code"><span class="muted">Your order code</span><b id="doneCode"></b><span class="muted" style="font-size:var(--text-sm)">Keep it to track your order or write a review.</span></div>
     <div class="panel"><div id="doneLines"></div><div class="sum" id="doneTotals"></div></div>
     <p id="doneMsg" class="muted"></p>
-    <div style="display:flex;gap:var(--space-sm);flex-wrap:wrap"><a class="btn" id="doneTrack" href="track.html">Track my order</a><a class="btn btn--ghost" href="index.html">Back to the shop</a></div>
+    <div style="display:flex;gap:var(--space-sm);flex-wrap:wrap"><a class="btn" id="doneTrack" href="track.html">Track my order</a><a class="btn btn--ghost" href="shop.html">Back to the shop</a></div>
   </div>
 </main>
 <div class="checking" id="checking" hidden role="alertdialog" aria-live="assertive" aria-label="Checking your payment"><div class="checking__box"><span class="spin"></span><b>Our AI is checking your payment…</b><span class="muted">This takes a few seconds. Please keep this page open.</span></div></div>
@@ -144,7 +144,7 @@
     var gifts = hold ? hold.items.filter(function (l) { return l.free; }) : promo ? promo.gifts || [] : [];
     $("sumLines").innerHTML = ls.length ? ls.map(function (l) { return lineHtml(l.p.name, l.qty, l.p.price_fils, l.p.image); }).join("") +
       gifts.map(function (g) { var p = DC.byId(g.id) || {}; return lineHtml(g.name + " (gift)", g.qty, g.price_fils, p.image, true); }).join("") :
-      '<div class="empty" style="padding:var(--space-lg)">Your cart is empty. <a class="link" href="index.html#shop">Go shopping</a></div>';
+      '<div class="empty" style="padding:var(--space-lg)">Your cart is empty. <a class="link" href="shop.html">Go shopping</a></div>';
     var f = hold ? hold.delivery_fils : fee(), off = hold ? Math.max(0, hold.discount_fils - hold.items.filter(function (l) { return l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0)) : cashOff();
     var items = hold ? hold.items.filter(function (l) { return !l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0) : goods();
     $("sumTotals").innerHTML = ls.length ? '<div><span>Items</span><span>' + bd(items) + "</span></div>" +
