@@ -32,8 +32,7 @@
   function stockText(p) {
     if (p.stock == null) return "";
     if (p.stock <= 0) return '<span class="stock stock--out">Out of stock</span>';
-    if (p.stock <= 5) return '<span class="stock stock--low">Only ' + p.stock + " left</span>";
-    return "";
+    return '<span class="stock' + (p.stock <= 5 ? " stock--low" : "") + '">' + (p.stock <= 5 ? "Only " : "") + p.stock + " left</span>";
   }
 
   /* ---------- toast ---------- */
@@ -71,7 +70,15 @@
   }, function () { return store; });
   function products() { return store ? store.products : []; }
   function byId(id) { id = +id; return products().filter(function (p) { return p.id === id; })[0] || null; }
-  function maxQty(p) { var m = (store && store.max_qty_per_item) || 10; return p && p.stock != null ? Math.min(m, p.stock) : m; }
+  function hasOpts(p) { return !!(p && p.variants && p.variants.length); }
+  function optOf(p, v) { return hasOpts(p) ? p.variants.filter(function (x) { return x.name === v; })[0] || null : null; }
+  function keyOf(id, v) { return v ? id + "|" + v : String(id); }
+  function splitKey(k) { var i = String(k).indexOf("|"); return i < 0 ? { id: +k, v: null } : { id: +String(k).slice(0, i), v: String(k).slice(i + 1) }; }
+  function maxQty(p, v) {
+    var m = (store && store.max_qty_per_item) || 10; if (!p) return 0;
+    if (hasOpts(p)) { var o = optOf(p, v); if (!o) return 0; return o.stock != null ? Math.min(m, o.stock) : m; }
+    return p.stock != null ? Math.min(m, p.stock) : m;
+  }
 
   /* ---------- cart ---------- */
   var cart = {}, cartFns = [];
@@ -79,19 +86,29 @@
   function saveCart() { try { localStorage.setItem("dc_cart2", JSON.stringify(cart)); } catch (e) {} cartFns.forEach(function (f) { f(); }); }
   function pruneCart() {
     if (!store) return; var ch = false;
-    Object.keys(cart).forEach(function (k) { var p = byId(k); if (!p || maxQty(p) <= 0) { delete cart[k]; ch = true; } else if (cart[k] > maxQty(p)) { cart[k] = maxQty(p); ch = true; } });
+    Object.keys(cart).forEach(function (k) { var x = splitKey(k), p = byId(x.id), mx = maxQty(p, x.v); if (!p || mx <= 0) { delete cart[k]; ch = true; } else if (cart[k] > mx) { cart[k] = mx; ch = true; } });
     if (ch) saveCart(); else cartFns.forEach(function (f) { f(); });
   }
-  function setQty(id, q) { var p = byId(id); q = Math.max(0, Math.min(maxQty(p), q | 0)); if (q) cart[id] = q; else delete cart[id]; saveCart(); }
-  function addToCart(id, n) {
+  // cart keys are "id" or "id|Option" (colour / size)
+  function setQty(key, q) { var x = splitKey(key), p = byId(x.id); q = Math.max(0, Math.min(maxQty(p, x.v), q | 0)); key = keyOf(x.id, x.v); if (q) cart[key] = q; else delete cart[key]; saveCart(); }
+  function addToCart(id, n, v) {
     var p = byId(id); if (!p) return false;
-    var have = cart[id] || 0, room = maxQty(p) - have;
-    if (room <= 0) { toast(maxQty(p) <= 0 ? p.name + " is out of stock" : "You already have the most we can sell of " + p.name); return false; }
-    setQty(id, have + Math.min(room, n || 1)); track("add", p.id);
+    if (hasOpts(p) && !optOf(p, v)) { openProduct(p.id); return false; }
+    var key = keyOf(p.id, hasOpts(p) ? v : null), nm = p.name + (hasOpts(p) ? " (" + v + ")" : "");
+    var have = cart[key] || 0, room = maxQty(p, v) - have;
+    if (room <= 0) { toast(maxQty(p, v) <= 0 ? nm + " is out of stock" : "You already have the most we can sell of " + nm); return false; }
+    setQty(key, have + Math.min(room, n || 1)); track("add", p.id);
     var b = $("#cartBtn"); if (b) { b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
     return true;
   }
-  function lines() { return Object.keys(cart).map(function (k) { var p = byId(k); return p ? { id: p.id, p: p, qty: cart[k] } : null; }).filter(Boolean); }
+  function lines() {
+    return Object.keys(cart).map(function (k) {
+      var x = splitKey(k), p = byId(x.id); if (!p) return null;
+      var lp = x.v ? Object.assign({}, p, { name: p.name + " · " + x.v }) : p;
+      return { key: k, id: p.id, v: x.v, p: lp, qty: cart[k] };
+    }).filter(Boolean);
+  }
+  function inCartCount(id) { return Object.keys(cart).reduce(function (a, k) { return splitKey(k).id === +id ? a + cart[k] : a; }, 0); }
   function onSale(p) { return p && p.was_fils && p.was_fils > p.price_fils; }
   function salePct(p) { return onSale(p) ? Math.round((1 - p.price_fils / p.was_fils) * 100) : 0; }
   function priceHtml(p) { return '<span class="price">' + bd(p.price_fils) + "</span>" + (onSale(p) ? ' <s class="was">' + bd(p.was_fils) + "</s>" : ""); }
@@ -163,10 +180,12 @@
       document.body.appendChild(pvEl);
       pvEl.addEventListener("click", pvClick);
     }
-    pvId = p.id; var q = 1, max = maxQty(p), imgs = [p.image].concat(p.images || []).filter(Boolean);
+    pvId = p.id; var opts = hasOpts(p), firstOpt = opts ? (p.variants.filter(function (o) { return o.stock == null || o.stock > 0; })[0] || null) : null;
+    var sel = firstOpt ? firstOpt.name : null;
+    var q = 1, max = opts ? maxQty(p, sel) : maxQty(p), imgs = [p.image].concat(p.images || []).filter(Boolean);
     var specs = [["Category", catName(p.category)], ["Quality", p.quality], ["Material", p.material], ["Size", p.size],
       ["Colour / style", /random/i.test(p.description || "") ? "Random (we pick for you)" : null],
-      ["Availability", p.stock == null ? "In stock" : p.stock <= 0 ? "Out of stock" : p.stock <= 5 ? "Only " + p.stock + " left" : "In stock"]].filter(function (s) { return s[1]; });
+      ["Availability", p.stock == null ? "In stock" : p.stock <= 0 ? "Out of stock" : p.stock + " left" + (opts ? " in total" : "")]].filter(function (s) { return s[1]; });
     var feats = String(p.features || "").split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
     var fee = store && store.delivery_default_fils;
     pvEl.innerHTML = '<button class="icon-btn close-x" data-close aria-label="Close">' + ICON.x + '</button><div class="pv">' +
@@ -175,6 +194,8 @@
       '<div class="pv__info"><span class="pv__cat">' + esc(catName(p.category)) + (isBest(p) ? ' <span class="best-tag">Best seller</span>' : "") + "</span>" +
       '<h2 id="pvTitle">' + esc(p.name) + '</h2><div class="card__meta">' + stars(p.rating, p.reviews) + (p.sold >= 5 ? '<span>· ' + p.sold + " sold</span>" : "") + "</div>" +
       '<div class="pv__price">' + bd(p.price_fils) + (onSale(p) ? ' <s class="was">' + bd(p.was_fils) + '</s> <span class="save">Save ' + salePct(p) + "%</span>" : "") + "</div>" +
+      (opts ? '<div class="opts"><span class="opts__label">' + esc(p.variant_label || "Option") + ': <b id="pvOptName">' + esc(sel || "") + "</b></span><div class=\"opts__list\" role=\"radiogroup\" aria-label=\"" + esc(p.variant_label || "Option") + "\">" +
+        p.variants.map(function (o) { var out = o.stock != null && o.stock <= 0; return '<button type="button" class="opt" role="radio" data-opt="' + esc(o.name) + '" aria-checked="' + (o.name === sel) + '"' + (out ? " disabled" : "") + "><span>" + esc(o.name) + "</span><small>" + (out ? "Out of stock" : o.stock == null ? "" : o.stock + " left") + "</small></button>"; }).join("") + "</div></div>" : "") +
       (max > 0 ? '<div class="pv__buy"><div class="qty" aria-label="Quantity"><button data-q="-1" aria-label="Less">−</button><output id="pvQ">1</output><button data-q="1" aria-label="More">+</button></div>' +
         '<button class="btn btn--accent" data-add data-autofocus>' + ICON.bag + " Add to cart</button></div>"
         : '<button class="btn btn--block" disabled>Out of stock</button>') +
@@ -185,6 +206,8 @@
       "<span><b>Pay by Benefit or cash.</b> Pay now with BenefitPay, or pay cash when your toys arrive.</span></div>" +
       '<section class="reviews" aria-label="Reviews"><h3>Reviews <button class="link" data-write>Write a review</button></h3><form id="rvForm" hidden style="display:grid;gap:10px"></form><div id="rvList"><div class="skel" style="aspect-ratio:auto;height:48px"></div></div></section>' +
       "</div></div>";
+    pvEl._opt = function () { return sel; };
+    pvEl._setOpt = function (v) { sel = v; max = maxQty(p, v); var nm = pvEl.querySelector("#pvOptName"); if (nm) nm.textContent = v; pvEl.querySelectorAll("[data-opt]").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.opt === v)); }); setQ(q); };
     var setQ = function (n) { q = Math.max(1, Math.min(max, n)); var o = pvEl.querySelector("#pvQ"); if (o) o.textContent = q; var bs = pvEl.querySelectorAll("[data-q]"); if (bs.length) { bs[0].disabled = q <= 1; bs[1].disabled = q >= max; } };
     pvEl._q = function () { return q; }; pvEl._setQ = setQ; setQ(1);
     showSheet(pvEl); track("product", p.id);
@@ -195,9 +218,10 @@
     var t = e.target;
     if (t.closest("[data-close]")) return closeSheet();
     var im = t.closest("[data-img]"); if (im) { pvEl.querySelector("#pvImg").src = im.dataset.img; pvEl.querySelectorAll("[data-img]").forEach(function (b) { b.setAttribute("aria-current", b === im); }); return; }
+    var ob = t.closest("[data-opt]"); if (ob && !ob.disabled) return pvEl._setOpt(ob.dataset.opt);
     var qb = t.closest("[data-q]"); if (qb) return pvEl._setQ(pvEl._q() + +qb.dataset.q);
-    if (t.closest("[data-add]")) { if (addToCart(pvId, pvEl._q())) { var b = t.closest("[data-add]"); b.innerHTML = ICON.check + " Added"; setTimeout(function () { b.innerHTML = ICON.bag + " Add to cart"; }, 1400); toast("Added to your cart"); } return; }
-    if (t.closest("[data-buy]")) { if (addToCart(pvId, pvEl._q()) || cart[pvId]) location.href = "checkout.html"; return; }
+    if (t.closest("[data-add]")) { if (addToCart(pvId, pvEl._q(), pvEl._opt())) { var b = t.closest("[data-add]"); b.innerHTML = ICON.check + " Added"; setTimeout(function () { b.innerHTML = ICON.bag + " Add to cart"; }, 1400); toast("Added to your cart"); } return; }
+    if (t.closest("[data-buy]")) { if (addToCart(pvId, pvEl._q(), pvEl._opt()) || cart[pvId]) location.href = "checkout.html"; return; }
     if (t.closest("[data-write]")) return reviewForm();
     var sbtn = t.closest("[data-star]"); if (sbtn) { pvEl.querySelector("#rvForm")._r = +sbtn.dataset.star; pvEl.querySelectorAll("[data-star]").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.star <= +sbtn.dataset.star); }); }
   }
@@ -252,10 +276,10 @@
     var ls = lines(), sub = subtotal(), s = store || {}, free = s.free_delivery_over_fils;
     cartEl.innerHTML = '<div class="sheet__head"><h2>Your cart <span class="muted" style="font-family:var(--font-body);font-weight:500;font-size:var(--text-sm)">' + count() + " item" + (count() === 1 ? "" : "s") + '</span></h2><button class="icon-btn" data-close aria-label="Close cart" data-autofocus>' + ICON.x + "</button></div>" +
       '<div class="sheet__body">' + (ls.length ? '<div class="lines">' + ls.map(function (l) {
-        var max = maxQty(l.p);
+        var max = maxQty(byId(l.id), l.v);
         return '<div class="line"><button class="card__img" style="width:64px;height:64px;border-radius:var(--radius-sm)" data-open="' + l.id + '" aria-label="View ' + esc(l.p.name) + '"><img src="' + esc(l.p.image) + '" alt="" style="padding:4px"></button>' +
-          '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__sub"><div class="qty qty--sm"><button data-cq="-1" data-id="' + l.id + '" aria-label="Less"' + (l.qty <= 1 ? " disabled" : "") + '>−</button><output>' + l.qty + '</output><button data-cq="1" data-id="' + l.id + '" aria-label="More"' + (l.qty >= max ? " disabled" : "") + ">+</button></div>" +
-          '<button class="line__rm" data-rm="' + l.id + '">Remove</button></div></div><span class="price">' + bd(l.p.price_fils * l.qty) + "</span></div>";
+          '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__sub"><div class="qty qty--sm"><button data-cq="-1" data-id="' + esc(l.key) + '" aria-label="Less"' + (l.qty <= 1 ? " disabled" : "") + '>−</button><output>' + l.qty + '</output><button data-cq="1" data-id="' + esc(l.key) + '" aria-label="More"' + (l.qty >= max ? " disabled" : "") + ">+</button></div>" +
+          '<button class="line__rm" data-rm="' + esc(l.key) + '">Remove</button></div></div><span class="price">' + bd(l.p.price_fils * l.qty) + "</span></div>";
       }).join("") + "</div>" : '<div class="empty" style="margin:24px">Your cart is empty.<br><button class="link" data-close style="margin-top:8px">Keep shopping</button></div>') + "</div>" +
       (ls.length ? '<div class="sheet__foot"><div class="sum"><div><span>Items</span><span>' + bd(sub) + "</span></div><div><span>Delivery</span><span>" + (free && sub >= free ? "Free" : "By your block, at checkout") + "</span></div></div>" +
         (free && sub < free ? '<p class="muted" style="font-size:var(--text-sm)">Add ' + bd(free - sub) + " more for free delivery.</p>" : "") +
@@ -327,6 +351,6 @@
 
   window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, minOrder: minOrder, onSale: onSale, salePct: salePct, priceHtml: priceHtml, toast: toast, track: track, vid: vid,
     onStore: onStore, fresh: fresh, get store() { return store; }, products: products, byId: byId, maxQty: maxQty,
-    cart: { add: addToCart, set: setQty, lines: lines, count: count, subtotal: subtotal, clear: clearCart, onChange: function (f) { cartFns.push(f); }, get raw() { return cart; } },
+    hasOpts: hasOpts, cart: { inCart: inCartCount, add: addToCart, set: setQty, lines: lines, count: count, subtotal: subtotal, clear: clearCart, onChange: function (f) { cartFns.push(f); }, get raw() { return cart; } },
     openProduct: openProduct, openCart: openCart, closeSheet: closeSheet, boot: boot, INSTAGRAM: INSTAGRAM, EMAIL: EMAIL };
 })();

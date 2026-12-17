@@ -596,3 +596,15 @@ body.adm-body h1, body.adm-body h2 { font-family: var(--font-body); text-transfo
 .saleband__link:focus-visible { outline: 2px solid var(--white); outline-offset: 3px; border-radius: 2px; }
 .more-cta { display: flex; justify-content: center; margin-top: var(--space-xl); }
 .more-cta .btn { min-width: 220px; }
+
+/* colour / size options in the product view */
+.opts { display: grid; gap: 8px; }
+.opts__label { font-size: var(--text-sm); color: var(--color-ink-2); }
+.opts__label b { color: var(--color-ink); }
+.opts__list { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { display: grid; gap: 1px; justify-items: start; padding: 8px 12px; border-radius: var(--radius-md); border: 1.5px solid var(--color-line); background: var(--white); color: var(--color-ink); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; text-align: left; transition: border-color var(--dur-fast) var(--ease-out); }
+.opt small { font-size: var(--text-xs); font-weight: 500; color: var(--color-ink-3); }
+.opt:hover:not(:disabled) { border-color: var(--color-ink-3); }
+.opt[aria-checked="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+.opt:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.opt:disabled { cursor: not-allowed; color: var(--color-ink-3); text-decoration: line-through; }

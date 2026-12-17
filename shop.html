@@ -65,11 +65,11 @@
   function bestIds() { return DC.products().filter(function (p) { return p.sold > 0; }).sort(function (a, b) { return b.sold - a.sold; }).slice(0, 3).map(function (p) { return p.id; }); }
 
   function card(p, i, best) {
-    var out = p.stock != null && p.stock <= 0, inCart = DC.cart.raw[p.id];
+    var out = p.stock != null && p.stock <= 0, inCart = DC.cart.inCart(p.id);
     var badge = (out ? '<span class="badge badge--out">Out of stock</span>' : DC.isBest(p) ? '<span class="badge">Best seller</span>' : "") + (!out && DC.onSale(p) ? '<span class="badge badge--sale">−' + DC.salePct(p) + "%</span>" : "");
     return '<article class="card' + (out ? " is-out" : "") + '">' +
       '<button class="card__img" data-view="' + p.id + '" aria-label="View ' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" width="400" height="500"' + (i < 4 ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">' + badge + "</button>" +
-      '<div class="card__body"><button class="card__name" data-view="' + p.id + '">' + esc(p.name) + '</button><div class="card__meta">' + (p.reviews ? DC.stars(p.rating, p.reviews) : "") + (out ? "" : DC.stockText(p)) + "</div>" +
+      '<div class="card__body"><button class="card__name" data-view="' + p.id + '">' + esc(p.name) + '</button><div class="card__meta">' + (p.reviews ? DC.stars(p.rating, p.reviews) : "") + (out ? "" : DC.stockText(p)) + (DC.hasOpts(p) ? '<span>· ' + p.variants.length + " " + String(p.variant_label || "option").toLowerCase() + "s</span>" : "") + "</div>" +
       '<div class="card__row"><span class="pricebox">' + DC.priceHtml(p) + "</span>" +
       (out ? "" : '<button class="add' + (inCart ? " is-done" : "") + '" data-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">' + (inCart ? DC.ICON.check + " " + inCart + " in cart" : DC.ICON.plus + " Add") + "</button>") + "</div></div></article>";
   }
@@ -90,7 +90,7 @@
   function syncAdds() {
     var raw = DC.cart.raw;
     [].forEach.call(document.querySelectorAll("#grid [data-add]"), function (b) {
-      var n = raw[b.dataset.add] || 0, on = n > 0;
+      var n = DC.cart.inCart(b.dataset.add), on = n > 0;
       if (b.classList.contains("is-done") === on && b.dataset.n == n) return;
       b.dataset.n = n; b.classList.toggle("is-done", on);
       b.innerHTML = on ? DC.ICON.check + " " + n + " in cart" : DC.ICON.plus + " Add";

@@ -173,7 +173,7 @@
   function checkPromo(code, quiet) {
     code = String(code || "").trim().toUpperCase(); if (!code) return;
     $("promoErr").textContent = ""; $("promoBtn").disabled = true;
-    DC.sb.rpc("po_check_promo", { p_code: code, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_type: "customer", p_phone: phone() || null }).then(function (r) {
+    DC.sb.rpc("po_check_promo", { p_code: code, p_items: lines().map(function (l) { return l.v ? { id: l.id, qty: l.qty, v: l.v } : { id: l.id, qty: l.qty }; }), p_type: "customer", p_phone: phone() || null }).then(function (r) {
       $("promoBtn").disabled = false; var d = r.data;
       if (r.error || !d || !d.ok) { promo = null; if (!quiet) $("promoErr").textContent = (d && d.message) || "This code does not work."; showPromo(); redraw(); return; }
       promo = { code: code, label: d.label, discount_fils: d.discount_fils || 0, gifts: d.gifts || [], note: d.note, letter: d.letter };
@@ -216,7 +216,7 @@
     if (busy || !valid()) return;
     busy = true; var b = this; b.dataset.state = "loading"; b.innerHTML = '<span class="spin"></span> Saving your order…';
     DC.sb.rpc("po_place_order", Object.assign({ p_name: $("fName").value.trim(), p_phone: phone(), p_area: $("fArea").value, p_block: block(), p_road: $("fRoad").value, p_house: $("fHouse").value,
-      p_flat: $("fFlat").value, p_note: $("fNote").value, p_items: lines().map(function (l) { return { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null }, payCash() ? { p_pay: "cash" } : {})).then(function (r) {
+      p_flat: $("fFlat").value, p_note: $("fNote").value, p_items: lines().map(function (l) { return l.v ? { id: l.id, qty: l.qty, v: l.v } : { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null }, payCash() ? { p_pay: "cash" } : {})).then(function (r) {
       busy = false; delete b.dataset.state; b.textContent = payLabel();
       if (r.error) { $("err").textContent = errText(r.error); return; }
       var d = r.data, o = { code: d.code, token: d.claim_token, amount_fils: d.amount_fils, discount_fils: d.discount_fils || 0, delivery_fils: d.delivery_fils, promo: d.promo_code, items: d.items, hold_expires_at: d.hold_expires_at, name: $("fName").value.trim(), phone: phone() };

@@ -325,11 +325,15 @@
   var CATS = { squish: "Squishies", fidget: "Fidgets & desk", fun: "Fun & party" };
   function soldOf(id) { var n = 0; rows.forEach(function (o) { if (o.paid) (o.items || []).forEach(function (l) { if (l.id === id && !l.free) n += l.qty; }); }); return n; }
   function drawProducts() {
+    var live = items.filter(function (p) { return p.active && p.stock != null; }), pcs = live.reduce(function (a, p) { return a + Math.max(0, p.stock); }, 0),
+        worth = live.reduce(function (a, p) { return a + Math.max(0, p.stock) * p.price_fils; }, 0), unc = items.filter(function (p) { return p.active && p.stock == null; });
+    if ($("pSum")) $("pSum").innerHTML = "<b>" + pcs + " pieces in stock</b>, worth <b>" + bd(worth) + "</b> at today's shop prices." + (unc.length ? ' <span class="muted">Not counted: ' + unc.map(function (p) { return esc(p.name); }).join(", ") + ".</span>" : "");
     var views = {}; evIn(30).forEach(function (e) { if (e.type === "product" && e.product_id) views[e.product_id] = (views[e.product_id] || 0) + 1; });
     $("pList").innerHTML = items.map(function (p) {
       var rv = reviews.filter(function (r) { return r.product_id === p.id && r.approved; }), avg = rv.length ? (rv.reduce(function (a, r) { return a + r.rating; }, 0) / rv.length).toFixed(1) : null;
       return '<tr class="is-click" data-p="' + p.id + '"><td><div style="display:flex;gap:10px;align-items:center"><img src="' + esc(p.image || "") + '" alt="" style="width:40px;height:40px;object-fit:contain;border:var(--rule);border-radius:var(--radius-sm);background:var(--color-paper)"><span><b>' + esc(p.name) + "</b>" + (p.featured ? ' <span class="pill">Best seller</span>' : "") + "</span></div></td><td>" + esc(CATS[p.category] || p.category || "–") +
-        '</td><td class="r">' + bd(p.price_fils) + '</td><td class="r">' + (p.stock == null ? '<span class="muted">Not counted</span>' : p.stock === 0 ? '<span style="color:var(--color-bad);font-weight:650">Sold out</span>' : p.stock) + '</td><td class="r">' + soldOf(p.id) + '</td><td class="r">' + (views[p.id] || 0) +
+        '</td><td class="r">' + bd(p.price_fils) + '</td><td class="r">' + (p.stock == null ? '<span class="muted">Not counted</span>' : p.stock === 0 ? '<span style="color:var(--color-bad);font-weight:650">Out of stock</span>' : p.stock) +
+        ((p.variants || []).length ? '<br><span class="muted" style="font-size:var(--text-xs)">' + p.variants.map(function (o) { return esc(o.name) + " " + (o.stock == null ? "–" : o.stock); }).join(" · ") + "</span>" : "") + '</td><td class="r">' + soldOf(p.id) + '</td><td class="r">' + (views[p.id] || 0) +
         "</td><td>" + (avg ? "★ " + avg + " (" + rv.length + ")" : '<span class="muted">–</span>') + "</td><td>" + (p.active ? "Yes" : '<span class="muted">Hidden</span>') + "</td></tr>";
     }).join("");
   }
@@ -342,7 +346,9 @@
       '<form id="pf" class="formgrid">' +
       '<label class="field full">Name<input name="name" required maxlength="80" value="' + v("name") + '"></label>' +
       '<label class="field">Price (BD)<input name="price" type="number" min="0" step="0.1" required value="' + (p.price_fils / 1000) + '"></label>' +
-      '<label class="field">Stock <small>empty = not counted</small><input name="stock" type="number" min="0" step="1" value="' + v("stock") + '"></label>' +
+      '<label class="field">Stock <small>empty = not counted. With options, it is the total of the options.</small><input name="stock" type="number" min="0" step="1" value="' + v("stock") + '"></label>' +
+      '<label class="field">Options<select name="vlabel"><option value="">None</option>' + ["Colour", "Size"].map(function (k) { return '<option' + (p.variant_label === k ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select></label>" +
+      '<label class="field full">Option list <small>one per line, name: how many. e.g. Pink: 5</small><textarea name="variants" placeholder="Pink: 5&#10;Orange: 6">' + esc((p.variants || []).map(function (o) { return o.name + ": " + (o.stock == null ? "" : o.stock); }).join("\n")) + "</textarea></label>" +
       '<label class="field">Category<select name="category">' + Object.keys(CATS).map(function (k) { return '<option value="' + k + '"' + (p.category === k ? " selected" : "") + ">" + CATS[k] + "</option>"; }).join("") + "</select></label>" +
       '<label class="field">Order on the shop<input name="sort" type="number" step="1" value="' + v("sort") + '"></label>' +
       '<label class="field">Quality<input name="quality" maxlength="80" placeholder="e.g. Slow-rising, very soft" value="' + v("quality") + '"></label>' +
@@ -352,7 +358,7 @@
       '<label class="field full">Features <small>one per line</small><textarea name="features" maxlength="1000">' + v("features") + "</textarea></label>" +
       '<label class="field full">Main photo <small>path, e.g. images/butter-squishy.jpg</small><input name="image" maxlength="200" value="' + v("image") + '"></label>' +
       '<label class="field full">More photos <small>one path per line</small><textarea name="images">' + esc((p.images || []).join("\n")) + "</textarea></label>" +
-      '<label class="check"><input type="checkbox" name="featured"' + (p.featured ? " checked" : "") + "><span>Best seller (shown in Best sellers on the home page)</span></label>" +
+      '<label class="check"><input type="checkbox" name="featured"' + (p.featured ? " checked" : "") + "><span>Best seller (shown first in the shop with a Best seller tag)</span></label>" +
       '<label class="check"><input type="checkbox" name="active"' + (p.active ? " checked" : "") + "><span>Shown in the shop</span></label>" +
       '<p class="err full" id="pfErr" role="alert"></p><div class="full" style="display:flex;gap:8px"><button class="btn btn--sm">Save product</button><button type="button" class="btn btn--ghost btn--sm" id="pfX">Cancel</button></div></form>');
     $("pfX").addEventListener("click", closeDrawer);
@@ -362,6 +368,12 @@
         quality: val("quality") || null, material: val("material") || null, size: val("size") || null, description: val("description") || null, features: val("features") || null, image: val("image") || null,
         images: val("images") ? val("images").split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean) : [], featured: f.elements.featured.checked, active: f.elements.active.checked };
       if (!row.name || !(row.price_fils >= 0)) { $("pfErr").textContent = "Enter a name and price."; return; }
+      var vl = val("vlabel"), bad = null;
+      var vs = vl ? val("variants").split(/\n+/).map(function (ln) { ln = ln.trim(); if (!ln) return null; var m = /^(.+?)\s*:\s*(\d*)\s*$/.exec(ln); if (!m) { bad = ln; return null; } return { name: m[1].trim().slice(0, 40), stock: m[2] === "" ? null : +m[2] }; }).filter(Boolean) : [];
+      if (bad) { $("pfErr").textContent = 'Write each option as "Name: number". This line is not right: ' + bad; return; }
+      if (vl && !vs.length) { $("pfErr").textContent = "Add at least one option, or set Options to None."; return; }
+      row.variant_label = vl || null; row.variants = vs;
+      if (vs.length && vs.every(function (o) { return o.stock != null; })) row.stock = vs.reduce(function (a, o) { return a + o.stock; }, 0);
       var q = id == null ? sb.from("po_products").insert(Object.assign({ id: items.reduce(function (a, x) { return Math.max(a, x.id); }, 0) + 1 }, row)) : sb.from("po_products").update(row).eq("id", id);
       q.then(function (r) { if (r.error) { $("pfErr").textContent = r.error.message; return; } toast("Product saved"); closeDrawer(); sb.from("po_products").select("*").order("sort").order("id").then(function (r2) { items = r2.data || items; draw(); }); });
     });
