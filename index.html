@@ -11,60 +11,46 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
-<div class="announce"><div class="wrap announce__in"><span>Delivery across Bahrain in <b id="anDays">1–2 days</b></span><span>Pay with <b>Benefit</b></span><span>Minimum order <b>2.000 BD</b></span></div></div>
 <header id="bar"></header>
 
 <main>
-  <section class="banner">
-    <div class="wrap banner__in">
-      <div class="banner__text">
-        <p class="banner__kicker">Detention Club · Bahrain</p>
+  <section class="hero hero--solo">
+    <div class="wrap hero__grid">
+      <div class="hero__text">
         <h1>Squeeze it. <span>Spin it.</span> Love it.</h1>
-        <p class="banner__lede">Squishies, fidgets and party toys, picked by a student and delivered to your door.</p>
+        <p class="hero__lede">Squishies, fidgets and party toys from Detention Club, a small shop run by a student in Bahrain. Delivered to your door in 1 to 2 days.</p>
         <div class="hero__cta"><a class="btn btn--accent btn--lg" href="shop.html">Shop all toys</a><a class="btn btn--ghost btn--lg" href="track.html">Track an order</a></div>
       </div>
-      <div class="mosaic" id="mosaic" aria-label="Some of our toys"></div>
+      <nav class="bubbles" id="bubbles" aria-label="Shop by type"></nav>
     </div>
   </section>
 
-  <section class="wrap trust" id="how" aria-label="How ordering works">
-    <div class="trust__item"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span><div><b>Home delivery</b><span id="trDays">1–2 days, fee by your block</span></div></div>
-    <div class="trust__item"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><div><b>Pay with Benefit</b><span>Upload the screenshot, confirmed in seconds</span></div></div>
-    <div class="trust__item"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></span><div><b>Minimum order 2 BD</b><span>Mix any toys you like</span></div></div>
-    <div class="trust__item"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><b>Track your order</b><span><a href="track.html">With your order code</a></span></div></div>
-  </section>
-
-  <section class="section section--tight">
+  <section class="section" id="more" style="padding-top:var(--space-xl)">
     <div class="wrap">
-      <div class="head"><div><h2>Shop by category</h2></div><a class="link" href="shop.html">All toys</a></div>
-      <div class="cats" id="cats"></div>
+      <div class="head"><div><h2>Our toys</h2></div><a class="btn btn--sm" href="shop.html" id="moreBtn">See all toys</a></div>
+      <div class="grid" id="moreGrid"></div>
     </div>
   </section>
 
-  <section class="section section--tight" id="more">
+  <section class="section" id="how" style="padding-top:0">
     <div class="wrap">
-      <div class="head"><div><h2>Our toys</h2><p>Tap any toy to see photos, details and reviews.</p></div><a class="btn btn--sm" href="shop.html" id="moreBtn">See all toys</a></div>
-      <div class="grid" id="moreGrid"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+      <div class="head"><div><h2>How it works</h2></div></div>
+      <div class="infos">
+        <div class="info"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span><h3>Delivered to your door</h3><p id="howDays">Type your block at checkout to see the delivery fee. We deliver in 1 to 2 days.</p></div>
+        <div class="info"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><h3>Pay with Benefit</h3><p>Send the total with BenefitPay and upload the screenshot. Your order is confirmed in seconds.</p></div>
+        <div class="info"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h3>Track your order</h3><p>Use your order code on the <a href="track.html">tracking page</a> to see where your toys are.</p></div>
+      </div>
     </div>
   </section>
 
-  <section class="section section--tight">
-    <div class="wrap">
-      <a class="band" href="https://www.instagram.com/detention_club67/" target="_blank" rel="noopener">
-        <div><h2>New toys drop on Instagram first</h2><p>Follow @detention_club67 for new arrivals, restocks and promo codes.</p></div>
-        <span class="btn btn--lg band__btn">Follow us <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-      </a>
-    </div>
-  </section>
-
-  <section class="section section--tight" id="reviews" hidden>
+  <section class="section" id="reviews" hidden>
     <div class="wrap">
       <div class="head"><div><h2>What customers say</h2><p>Reviews come only from people who bought the toy.</p></div></div>
       <div class="quotes" id="quotes"></div>
     </div>
   </section>
 
-  <section class="section section--tight" id="faq">
+  <section class="section" id="faq">
     <div class="wrap faq">
       <div><h2 style="font-size:var(--text-2xl)">Questions</h2><p class="muted" style="margin-top:var(--space-sm)">Can't find your answer? Ask our assistant (bottom right) or message us on <a href="https://www.instagram.com/detention_club67/" target="_blank" rel="noopener">Instagram</a>.</p></div>
       <div>
@@ -88,38 +74,28 @@
 (function () {
   "use strict";
   var esc = DC.esc, bd = DC.bd, $ = function (id) { return document.getElementById(id); };
-  var ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   DC.boot("home");
   var inStock = function (p) { return !(p.stock != null && p.stock <= 0); };
+  function bests() { return DC.products().filter(function (p) { return inStock(p) && DC.isBest(p); }).sort(function (a, b) { return (b.sold - a.sold) || (a.sort || 0) - (b.sort || 0); }); }
 
-  function drawMosaic() {
-    var ps = DC.products().filter(inStock), pick = [], cats = {};
-    ps.forEach(function (p) { if (!cats[p.category] && pick.length < 4) { cats[p.category] = 1; pick.push(p); } });
-    ps.forEach(function (p) { if (pick.length < 4 && pick.indexOf(p) < 0) pick.push(p); });
-    $("mosaic").innerHTML = pick.map(function (p, i) {
-      return '<a class="mosaic__item" href="shop.html#p-' + p.id + '" aria-label="' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt=""' + (i === 0 ? ' fetchpriority="high"' : "") + '><span>' + esc(p.name) + "</span></a>";
-    }).join("");
-  }
-  function drawCats() {
+  function drawBubbles() {
     var ps = DC.products(), cats = [];
     ps.forEach(function (p) { if (cats.indexOf(p.category) < 0) cats.push(p.category); });
-    $("cats").innerHTML = cats.map(function (c) {
-      var list = ps.filter(function (p) { return p.category === c; }), imgs = list.filter(inStock).slice(0, 3);
-      return '<a class="cat" href="shop.html#cat=' + encodeURIComponent(c) + '"><span class="cat__imgs" style="--n:' + Math.max(1, imgs.length) + '">' + imgs.map(function (p) { return '<img src="' + esc(p.image) + '" alt="" loading="lazy">'; }).join("") +
-        '</span><span class="cat__foot"><span><b>' + esc(DC.catName(c)) + "</b><small>" + list.length + " toy" + (list.length === 1 ? "" : "s") + '</small></span><span class="tile__go">' + ARROW + "</span></span></a>";
+    $("bubbles").innerHTML = '<a class="bubble" href="shop.html"><span class="bubble__img"><img src="' + esc((bests()[1] || ps[0]).image) + '" alt=""></span>All toys<small>' + ps.length + "</small></a>" + cats.map(function (c) {
+      var list = ps.filter(function (p) { return p.category === c; }), pick = list.filter(inStock)[0] || list[0];
+      return '<a class="bubble" href="shop.html#cat=' + encodeURIComponent(c) + '"><span class="bubble__img"><img src="' + esc(pick.image) + '" alt="" loading="lazy"></span>' + esc(DC.catName(c)) + "<small>" + list.length + "</small></a>";
     }).join("");
   }
   function drawMore() {
     var all = DC.products(), ps = all.filter(inStock).sort(function (a, b) { return DC.isBest(b) - DC.isBest(a); }).slice(0, 8);
     $("moreBtn").textContent = "See all " + all.length + " toys";
     $("moreGrid").innerHTML = ps.map(function (p) {
-      return '<a class="card" href="shop.html#p-' + p.id + '" style="text-decoration:none"><span class="card__img"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy">' + (DC.isBest(p) ? '<span class="badge">Best seller</span>' : "") + '</span><span class="card__body"><span class="card__name">' + esc(p.name) + '</span><span class="price">' + bd(p.price_fils) + "</span></span></a>";
+      return '<a class="card" href="shop.html#p-' + p.id + '" style="text-decoration:none"><span class="card__img"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy"></span><span class="card__body"><span class="card__name">' + esc(p.name) + '</span><span class="price">' + bd(p.price_fils) + "</span></span></a>";
     }).join("");
   }
   function drawFacts(s) {
-    var days = s.delivery_days || "1 to 2 days", short = days.replace(/ to /, "–");
-    $("anDays").textContent = short;
-    $("trDays").textContent = short + ", fee by your block" + (s.delivery_default_fils != null ? " (most " + bd(s.delivery_default_fils) + ")" : "");
+    var days = s.delivery_days || "1 to 2 days";
+    $("howDays").textContent = "Type your block at checkout to see the delivery fee" + (s.delivery_default_fils != null ? " (most blocks " + bd(s.delivery_default_fils) + ")" : "") + ". We deliver in " + days + ".";
     $("faqDays").textContent = "Usually " + days + ". We message you on the phone number you give us before we come.";
     if (s.delivery_default_fils != null) $("faqFee").textContent = "It depends on your block. Most blocks are " + bd(s.delivery_default_fils) + ". Type your block at checkout and you'll see the exact fee before you pay." + (s.free_delivery_over_fils ? " Delivery is free when your toys cost " + bd(s.free_delivery_over_fils) + " or more." : "");
     var rv = s.recent_reviews || [];
@@ -129,7 +105,7 @@
     }).join("");
   }
   var painted = false;
-  DC.onStore(function (s) { drawMosaic(); drawCats(); drawMore(); drawFacts(s); painted = true; });
+  DC.onStore(function (s) { drawBubbles(); drawMore(); drawFacts(s); painted = true; });
   DC.fresh.then(function (s) { if (!s && !painted) $("moreGrid").innerHTML = '<div class="empty" style="grid-column:1/-1">We couldn\'t load the toys. Check your internet and refresh the page.</div>'; });
   window.DCShop = { setCat: function (c) { location.href = "shop.html#cat=" + encodeURIComponent(c); } };
 })();
