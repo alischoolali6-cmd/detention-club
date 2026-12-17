@@ -118,7 +118,7 @@
       '<div><h3>Shop</h3><a href="shop.html">All toys</a><a href="shop.html#cat=squish" data-cat="squish">Squishies</a><a href="shop.html#cat=fidget" data-cat="fidget">Fidgets &amp; desk</a><a href="shop.html#cat=fun" data-cat="fun">Fun &amp; party</a></div>' +
       '<div><h3>Orders</h3><a href="track.html">Track your order</a><a href="index.html#how">Delivery &amp; payment</a><a href="index.html#faq">Help</a><a href="terms.html">Terms &amp; privacy</a></div>' +
       '<div><h3>Contact</h3><a href="' + INSTAGRAM + '" target="_blank" rel="noopener">Instagram @detention_club67</a><a href="mailto:' + EMAIL + '">' + EMAIL + "</a></div></div>" +
-      '<div class="foot__base"><span>© ' + new Date().getFullYear() + " Detention Club, Bahrain</span><span>Delivery across Bahrain · Benefit payments</span></div></div>";
+      '<div class="foot__base"><span>© ' + new Date().getFullYear() + " Detention Club, Bahrain</span><span>Delivery across Bahrain · Benefit payments · <a href="admin.html" style="display:inline;padding:0;text-decoration:underline">Admin</a></span></div></div>";
     el.addEventListener("click", function (e) { var a = e.target.closest("[data-cat]"); if (a && window.DCShop) { e.preventDefault(); window.DCShop.setCat(a.dataset.cat); } });
   }
 
