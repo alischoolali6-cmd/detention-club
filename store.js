@@ -31,7 +31,7 @@
   }
   function stockText(p) {
     if (p.stock == null) return "";
-    if (p.stock <= 0) return '<span class="stock stock--out">Sold out</span>';
+    if (p.stock <= 0) return '<span class="stock stock--out">Out of stock</span>';
     if (p.stock <= 5) return '<span class="stock stock--low">Only ' + p.stock + " left</span>";
     return "";
   }
@@ -86,7 +86,7 @@
   function addToCart(id, n) {
     var p = byId(id); if (!p) return false;
     var have = cart[id] || 0, room = maxQty(p) - have;
-    if (room <= 0) { toast(maxQty(p) <= 0 ? p.name + " is sold out" : "You already have the most we can sell of " + p.name); return false; }
+    if (room <= 0) { toast(maxQty(p) <= 0 ? p.name + " is out of stock" : "You already have the most we can sell of " + p.name); return false; }
     setQty(id, have + Math.min(room, n || 1)); track("add", p.id);
     var b = $("#cartBtn"); if (b) { b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
     return true;
@@ -166,7 +166,7 @@
     pvId = p.id; var q = 1, max = maxQty(p), imgs = [p.image].concat(p.images || []).filter(Boolean);
     var specs = [["Category", catName(p.category)], ["Quality", p.quality], ["Material", p.material], ["Size", p.size],
       ["Colour / style", /random/i.test(p.description || "") ? "Random (we pick for you)" : null],
-      ["Availability", p.stock == null ? "In stock" : p.stock <= 0 ? "Sold out" : p.stock <= 5 ? "Only " + p.stock + " left" : "In stock"]].filter(function (s) { return s[1]; });
+      ["Availability", p.stock == null ? "In stock" : p.stock <= 0 ? "Out of stock" : p.stock <= 5 ? "Only " + p.stock + " left" : "In stock"]].filter(function (s) { return s[1]; });
     var feats = String(p.features || "").split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
     var fee = store && store.delivery_default_fils;
     pvEl.innerHTML = '<button class="icon-btn close-x" data-close aria-label="Close">' + ICON.x + '</button><div class="pv">' +
@@ -177,7 +177,7 @@
       '<div class="pv__price">' + bd(p.price_fils) + (onSale(p) ? ' <s class="was">' + bd(p.was_fils) + '</s> <span class="save">Save ' + salePct(p) + "%</span>" : "") + "</div>" +
       (max > 0 ? '<div class="pv__buy"><div class="qty" aria-label="Quantity"><button data-q="-1" aria-label="Less">−</button><output id="pvQ">1</output><button data-q="1" aria-label="More">+</button></div>' +
         '<button class="btn btn--accent" data-add data-autofocus>' + ICON.bag + " Add to cart</button></div>"
-        : '<button class="btn btn--block" disabled>Sold out</button>') +
+        : '<button class="btn btn--block" disabled>Out of stock</button>') +
       (p.description ? '<p class="pv__desc">' + esc(p.description) + "</p>" : "") +
       (feats.length ? '<ul style="margin:0;padding-left:1.1rem;color:var(--color-ink-2)">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") +
       '<dl class="specs">' + specs.map(function (s) { return "<dt>" + esc(s[0]) + "</dt><dd>" + esc(s[1]) + "</dd>"; }).join("") + "</dl>" +
@@ -312,8 +312,8 @@
     if (!ps.length) { if (el) el.remove(); return; }
     var max = ps.reduce(function (a, p) { return Math.max(a, salePct(p)); }, 0);
     if (!el) { el = document.createElement("section"); el.id = "saleBand"; el.className = "saleband"; el.setAttribute("aria-label", "National Day sale"); bar.insertAdjacentElement("afterend", el); }
-    el.innerHTML = '<div class="wrap saleband__in"><div><p class="saleband__big">National Day sale · up to ' + max + '% off</p><p class="saleband__sub">Everything left after National Day is reduced, while stock lasts.</p></div>' +
-      (active === "shop" ? "" : '<a class="btn saleband__btn" href="shop.html">Shop the sale</a>') + "</div>";
+    el.innerHTML = '<div class="wrap saleband__in"><span><b>National Day sale.</b> Up to <em>' + max + '% off</em> everything left, while stock lasts.</span>' +
+      (active === "shop" ? "" : '<a class="saleband__link" href="shop.html">Shop the sale</a>') + "</div>";
   }
 
   /* ---------- boot ---------- */
