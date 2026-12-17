@@ -307,7 +307,7 @@
 
   /* ---------- sale band under the header ---------- */
   function saleBand(active) {
-    var ps = products().filter(onSale), bar = $("#bar"); if (!bar) return;
+    var ps = products().filter(function (p) { return onSale(p) && !(p.stock != null && p.stock <= 0); }), bar = $("#bar"); if (!bar) return;
     var el = $("#saleBand");
     if (!ps.length) { if (el) el.remove(); return; }
     var max = ps.reduce(function (a, p) { return Math.max(a, salePct(p)); }, 0);
