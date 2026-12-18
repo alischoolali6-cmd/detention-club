@@ -587,13 +587,13 @@ body.adm-body h1, body.adm-body h2 { font-family: var(--font-body); text-transfo
 .story__cta { display: flex; gap: var(--space-sm); flex-wrap: wrap; margin-top: var(--space-xl); }
 
 /* national day sale band (under the header): slim announcement line */
-.saleband { background: var(--ink); color: var(--white); }
-.saleband__in { display: flex; align-items: center; justify-content: center; gap: var(--space-md); padding: 10px 0; flex-wrap: wrap; text-align: center; font-size: var(--text-sm); }
+.saleband { padding: 0 0 var(--space-md); }
+.saleband__in { display: flex; align-items: center; justify-content: center; gap: 6px var(--space-md); padding: 12px var(--space-md); flex-wrap: wrap; text-align: center; font-size: var(--text-sm); color: var(--color-ink); background: var(--orange-soft); border: 1px solid oklch(86% 0.08 55); border-radius: var(--radius-md); }
 .saleband__in b { font-weight: 700; }
-.saleband__in em { font-style: normal; color: var(--color-accent); font-weight: 700; }
-.saleband__link { color: var(--white); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--color-accent); white-space: nowrap; }
+.saleband__in em { font-style: normal; color: oklch(48% 0.16 42); font-weight: 700; }
+.saleband__link { color: var(--color-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--color-accent); white-space: nowrap; }
 .saleband__link:hover { text-decoration-thickness: 2px; }
-.saleband__link:focus-visible { outline: 2px solid var(--white); outline-offset: 3px; border-radius: 2px; }
+.saleband__link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 2px; }
 .more-cta { display: flex; justify-content: center; margin-top: var(--space-xl); }
 .more-cta .btn { min-width: 220px; }
 

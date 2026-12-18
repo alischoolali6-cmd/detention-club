@@ -331,7 +331,7 @@
   }
 
   /* ---------- sale band (moved below the intro; change SALE_BAND_POS to "header" to put it back under the header) ---------- */
-  var SALE_BAND_POS = "header";
+  var SALE_BAND_POS = "after-intro";
   function saleBand(active) {
     var ps = products().filter(function (p) { return onSale(p) && !(p.stock != null && p.stock <= 0); }), bar = $("#bar"); if (!bar) return;
     var el = $("#saleBand");
