@@ -111,6 +111,7 @@
   function inCartCount(id) { return Object.keys(cart).reduce(function (a, k) { return splitKey(k).id === +id ? a + cart[k] : a; }, 0); }
   function onSale(p) { return p && p.was_fils && p.was_fils > p.price_fils; }
   function salePct(p) { return onSale(p) ? Math.round((1 - p.price_fils / p.was_fils) * 100) : 0; }
+  function saved(p, qty) { return onSale(p) ? (p.was_fils - p.price_fils) * (qty || 1) : 0; }
   function priceHtml(p) { return '<span class="price">' + bd(p.price_fils) + "</span>" + (onSale(p) ? ' <s class="was">' + bd(p.was_fils) + "</s>" : ""); }
   function minOrder() { return (store && store.min_order_fils) || 2000; }
   function count() { return Object.keys(cart).reduce(function (a, k) { return a + cart[k]; }, 0); }
@@ -281,7 +282,7 @@
           '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__sub"><div class="qty qty--sm"><button data-cq="-1" data-id="' + esc(l.key) + '" aria-label="Less"' + (l.qty <= 1 ? " disabled" : "") + '>−</button><output>' + l.qty + '</output><button data-cq="1" data-id="' + esc(l.key) + '" aria-label="More"' + (l.qty >= max ? " disabled" : "") + ">+</button></div>" +
           '<button class="line__rm" data-rm="' + esc(l.key) + '">Remove</button></div></div><span class="price">' + bd(l.p.price_fils * l.qty) + "</span></div>";
       }).join("") + "</div>" : '<div class="empty" style="margin:24px">Your cart is empty.<br><button class="link" data-close style="margin-top:8px">Keep shopping</button></div>') + "</div>" +
-      (ls.length ? '<div class="sheet__foot"><div class="sum"><div><span>Items</span><span>' + bd(sub) + "</span></div><div><span>Delivery</span><span>" + (free && sub >= free ? "Free" : "By your block, at checkout") + "</span></div></div>" +
+      (ls.length ? '<div class="sheet__foot"><div class="sum"><div><span>Items</span><span>' + bd(sub) + "</span></div>" + (ls.reduce(function (a, l) { return a + saved(l.p, l.qty); }, 0) ? '<div class="sum__save"><span>You save with the sale</span><span>' + bd(ls.reduce(function (a, l) { return a + saved(l.p, l.qty); }, 0)) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (free && sub >= free ? "Free" : "By your block, at checkout") + "</span></div></div>" +
         (free && sub < free ? '<p class="muted" style="font-size:var(--text-sm)">Add ' + bd(free - sub) + " more for free delivery.</p>" : "") +
         (sub < minOrder() ? '<p class="min-note">Minimum order is ' + bd(minOrder()) + '. Add ' + bd(minOrder() - sub) + ' more to check out.</p><button class="btn btn--accent btn--block" disabled>Checkout · ' + bd(sub) + '</button>' : '<a class="btn btn--accent btn--block" href="checkout.html">Checkout · ' + bd(sub) + '</a>') + '<button class="btn btn--ghost btn--block" data-close>Keep shopping</button></div>' : "");
   }
@@ -329,13 +330,19 @@
     }, function () { done("I couldn't connect. Check your internet and try again."); });
   }
 
-  /* ---------- sale band under the header ---------- */
+  /* ---------- sale band (moved below the intro; change SALE_BAND_POS to "header" to put it back under the header) ---------- */
+  var SALE_BAND_POS = "header";
   function saleBand(active) {
     var ps = products().filter(function (p) { return onSale(p) && !(p.stock != null && p.stock <= 0); }), bar = $("#bar"); if (!bar) return;
     var el = $("#saleBand");
     if (!ps.length) { if (el) el.remove(); return; }
     var max = ps.reduce(function (a, p) { return Math.max(a, salePct(p)); }, 0);
-    if (!el) { el = document.createElement("section"); el.id = "saleBand"; el.className = "saleband"; el.setAttribute("aria-label", "National Day sale"); bar.insertAdjacentElement("afterend", el); }
+    if (!el) {
+      el = document.createElement("section"); el.id = "saleBand"; el.className = "saleband"; el.setAttribute("aria-label", "National Day sale");
+      // SALE_BAND_POS: "after-intro" = under the first block of the page (below the header and Track order icon); "header" = right under the header
+      var first = SALE_BAND_POS === "after-intro" ? document.querySelector("main > section") : null;
+      if (first) first.insertAdjacentElement("afterend", el); else bar.insertAdjacentElement("afterend", el);
+    }
     el.innerHTML = '<div class="wrap saleband__in"><span><b>National Day sale.</b> Up to <em>' + max + '% off</em> everything left, while stock lasts.</span>' +
       (active === "shop" ? "" : '<a class="saleband__link" href="shop.html">Shop the sale</a>') + "</div>";
   }
@@ -349,7 +356,7 @@
     hash();
   }
 
-  window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, minOrder: minOrder, onSale: onSale, salePct: salePct, priceHtml: priceHtml, toast: toast, track: track, vid: vid,
+  window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, minOrder: minOrder, onSale: onSale, saved: saved, salePct: salePct, priceHtml: priceHtml, toast: toast, track: track, vid: vid,
     onStore: onStore, fresh: fresh, get store() { return store; }, products: products, byId: byId, maxQty: maxQty,
     hasOpts: hasOpts, cart: { inCart: inCartCount, add: addToCart, set: setQty, lines: lines, count: count, subtotal: subtotal, clear: clearCart, onChange: function (f) { cartFns.push(f); }, get raw() { return cart; } },
     openProduct: openProduct, openCart: openCart, closeSheet: closeSheet, boot: boot, INSTAGRAM: INSTAGRAM, EMAIL: EMAIL };

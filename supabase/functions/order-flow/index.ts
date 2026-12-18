@@ -41,11 +41,16 @@ async function sendMail(to: string, subject: string, text: string) {
 const bd = (f: number) => (Number(f || 0) / 1000).toFixed(3) + " BD";
 const trackLink = (o: any) => SITE() + "/track.html?code=" + o.code;
 const SIGN = "Kind regards,\nDetention Club\ndetentionclub0@gmail.com · Instagram @detention_club67";
-const itemsText = (o: any) => (o.items || []).map((l: any, i: number) => `  ${i + 1}. ${l.qty} x ${l.name}${l.free ? " (gift)" : " - " + bd(l.price_fils * l.qty)}`).join("\n");
+// o._was = { productId: was_fils } is filled in by load() below (sale "was" price), used to show what the customer saved
+const wasOf = (o: any, l: any) => Number((o._was || {})[l.id] || 0);
+const saveOf = (o: any, l: any) => (!l.free && wasOf(o, l) > l.price_fils ? (wasOf(o, l) - l.price_fils) * l.qty : 0);
+const savedTotal = (o: any) => (o.items || []).reduce((a: number, l: any) => a + saveOf(o, l), 0);
+const itemsText = (o: any) => (o.items || []).map((l: any, i: number) => `  ${i + 1}. ${l.qty} x ${l.name}${l.free ? " (gift)" : " - " + bd(l.price_fils * l.qty) + (saveOf(o, l) ? " (was " + bd(wasOf(o, l) * l.qty) + ", you save " + bd(saveOf(o, l)) + ")" : "")}`).join("\n");
 const addr = (o: any) => [o.flat && "Flat " + o.flat, o.house && "House " + o.house, o.road && "Road " + o.road, o.block && "Block " + o.block, o.area].filter(Boolean).join(", ");
 const cashDue = (o: any) => o.pay_method === "cash" && !o.paid;
 function totals(o: any) {
   let t = `Items: ${bd(o.subtotal_fils)}\n`;
+  if (savedTotal(o)) t += `You saved with the National Day sale: ${bd(savedTotal(o))}\n`;
   if (o.discount_fils) t += `Discount: -${bd(o.discount_fils)}\n`;
   t += o.pickup ? "Pickup: no delivery fee\n" : `Delivery: ${o.delivery_fils ? bd(o.delivery_fils) : "Free"}\n`;
   return t + `Total: ${bd(o.amount_fils)} (${o.pay_method === "cash" ? "cash" : "paid by BenefitPay"})`;
@@ -100,7 +105,10 @@ async function bookParcel(o: any) {
 // ---------- actions ----------
 async function load(code: string) {
   const { data, error } = await db.from("po_orders").select("*").eq("code", String(code || "").trim().toUpperCase()).maybeSingle();
-  if (error) throw error; if (!data) throw new Error("Order not found"); return data;
+  if (error) throw error; if (!data) throw new Error("Order not found");
+  const ids = [...new Set((data.items || []).map((l: any) => l.id))];
+  if (ids.length) { const { data: ps } = await db.from("po_products").select("id,was_fils").in("id", ids); data._was = Object.fromEntries((ps || []).map((p: any) => [p.id, p.was_fils])); }
+  return data;
 }
 async function isAdmin(req: Request) {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");

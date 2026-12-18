@@ -11,22 +11,33 @@
 <body data-no-ask>
 <header id="bar"></header>
 <main class="wrap">
-  <div id="coArea" class="co">
+  <div id="coArea" class="co co--one">
     <div>
       <h1>Checkout</h1>
       <div id="closedNote" class="panel" hidden><b>Online orders are paused right now.</b><p class="muted">Message us on Instagram and we'll help you order.</p></div>
 
-      <section class="panel" id="pContact" aria-labelledby="hContact">
-        <h2 id="hContact"><span class="mono">01</span> Your details</h2>
+      <ol class="stepper" id="stepper" aria-label="Checkout steps"><li data-s="1">1 Summary</li><li data-s="2">2 Details</li><li data-s="3">3 Payment</li><li data-s="4">4 Review</li></ol>
+
+      <div id="stepsWrap">
+      <section class="panel step" id="st1" aria-labelledby="h1s">
+        <h2 id="h1s"><span class="mono">01</span> Your order</h2>
+        <div id="sumLines"></div>
+        <div class="sum" id="sumTotals"></div>
+        <div class="savebox" id="saveBox" hidden></div>
+        <a class="link" href="shop.html" id="editCart" style="font-size:var(--text-sm)">Add more toys</a>
+      </section>
+
+      <section class="panel step" id="st2" hidden aria-labelledby="h2s">
+        <h2 id="h2s"><span class="mono">02</span> Your details</h2>
+        <div id="pContact" style="display:grid;gap:var(--space-md)">
         <label class="field">Full name<input id="fName" autocomplete="name" maxlength="80" placeholder="First and last name"></label>
         <div class="field"><span>Phone number <small>(we message you before delivery)</small></span>
           <div class="phone-row"><select id="fCC" aria-label="Country code"><option>+973</option><option>+966</option><option>+971</option><option>+965</option><option>+974</option><option>+968</option></select>
           <input id="fPhone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="15" placeholder="3XXX XXXX" aria-label="Phone number"></div></div>
         <label class="field"><span>Email <small>(we send your order confirmation here)</small></span><input id="fEmail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="name@example.com"></label>
-      </section>
-
-      <section class="panel" id="pAddr" aria-labelledby="hAddr">
-        <h2 id="hAddr"><span class="mono">02</span> Delivery address</h2>
+        </div>
+        <h2 id="hAddr" style="margin-top:var(--space-sm)">Delivery address</h2>
+        <div id="pAddr" style="display:grid;gap:var(--space-md)">
         <div id="addrFields" style="display:grid;gap:var(--space-md)">
         <div class="row3">
           <label class="field">Block<input id="fBlock" inputmode="numeric" maxlength="4" placeholder="e.g. 912" autocomplete="off"></label>
@@ -48,10 +59,11 @@
           </div>
           <p id="pickOn" hidden><b>Pickup · no delivery.</b> We'll message you when your order is ready to collect. <button type="button" class="link" id="pickRm">Deliver instead</button></p>
         </div>
+        </div>
       </section>
 
-      <section class="panel" id="pPay" aria-labelledby="hPay">
-        <h2 id="hPay"><span class="mono">03</span> Payment</h2>
+      <section class="panel step" id="st3" hidden aria-labelledby="h3s">
+        <h2 id="h3s"><span class="mono">03</span> Payment</h2>
         <div id="beforePay" style="display:grid;gap:var(--space-md)">
           <div>
             <div class="promo-row" id="promoForm"><label class="vh" for="promoIn">Promo code</label><input class="input" id="promoIn" maxlength="20" placeholder="Promo code (optional)" autocomplete="off"><button class="btn btn--ghost" id="promoBtn" type="button">Apply</button></div>
@@ -71,10 +83,24 @@
             <li>Open the <b>Transactions</b> tab in BenefitPay, tap the payment, screenshot that page and upload it here.</li>
             <li>Our <b>AI reads the screenshot</b> and confirms your order in a few seconds.</li>
           </ol>
-          <p class="err" id="err" role="alert"></p>
-          <button class="btn btn--accent btn--block" id="startPay" type="button">Continue to payment</button>
         </div>
+      </section>
 
+      <section class="panel step review" id="st4" hidden aria-labelledby="h4s">
+        <h2 id="h4s"><span class="mono">04</span> Review and confirm</h2>
+        <dl id="revInfo"></dl>
+        <div id="revLines"></div>
+        <div class="sum" id="revTotals"></div>
+        <div class="savebox" id="revSave" hidden></div>
+        <button class="btn btn--accent btn--block" id="startPay" type="button">Place order</button>
+      </section>
+
+      <p class="err" id="err" role="alert" style="margin-top:var(--space-sm)"></p>
+      <div class="stepnav"><button class="btn btn--ghost" id="backBtn" type="button" hidden>Back</button><button class="btn btn--accent" id="nextBtn" type="button">Next</button></div>
+      </div>
+
+      <section class="panel" id="pPay" hidden aria-labelledby="hPay">
+        <h2 id="hPay">Payment</h2>
         <div id="paying" hidden style="display:grid;gap:var(--space-md)">
           <div class="hold"><span>Order <span class="mono" id="holdCode"></span> is held for you</span><b id="holdTimer">30:00</b></div>
           <p style="font-size:var(--text-md)">Send <b id="payAmt"></b> by BenefitPay to:</p>
@@ -87,15 +113,6 @@
         </div>
       </section>
     </div>
-
-    <aside class="co__aside">
-      <section class="panel" aria-labelledby="hSum">
-        <h2 id="hSum">Order summary</h2>
-        <div id="sumLines"></div>
-        <div class="sum" id="sumTotals"></div>
-        <a class="link" href="shop.html" id="editCart" style="font-size:var(--text-sm)">Add more toys</a>
-      </section>
-    </aside>
   </div>
 
   <div id="doneArea" class="done" hidden>
@@ -151,24 +168,32 @@
     else if (f === null) { n.className += " is-bad"; n.textContent = "Sorry, we don't deliver to block " + block() + " yet. Message us on Instagram and we'll try to help."; }
     else { n.className += " is-ok"; n.textContent = f === 0 ? "Free delivery to block " + block() + "." : "Delivery to block " + block() + ": " + bd(f) + " · arrives in " + (s.delivery_days || "1 to 2 days") + "."; }
   }
-  function lineHtml(name, qty, price, img, free) {
+  function lineHtml(name, qty, price, img, free, was) {
+    var sv = !free && was && was > price ? (was - price) * qty : 0;
     return '<div style="display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:var(--rule)">' +
       '<img src="' + esc(img || "") + '" alt="" style="width:48px;height:48px;object-fit:contain;background:var(--color-card);border:var(--rule);border-radius:var(--radius-sm);padding:3px">' +
-      '<span style="font-size:var(--text-sm)"><b style="font-weight:600">' + esc(name) + '</b><br><span class="muted">Qty ' + qty + "</span></span><span class=\"price\" style=\"font-size:var(--text-sm)\">" + (free ? "Free" : bd(price * qty)) + "</span></div>";
+      '<span style="font-size:var(--text-sm)"><b style="font-weight:600">' + esc(name) + '</b><br><span class="muted">Qty ' + qty + "</span>" + (sv ? '<br><span style="color:var(--color-ok);font-weight:600">You save ' + bd(sv) + "</span>" : "") + "</span><span class=\"price\" style=\"font-size:var(--text-sm)\">" + (sv ? '<s class="was">' + bd(was * qty) + "</s><br>" : "") + (free ? "Free" : bd(price * qty)) + "</span></div>";
   }
+  function wasOf(id) { var p = DC.byId(id); return p && p.was_fils || 0; }
   function drawSum() {
-    var ls = hold ? hold.items.filter(function (l) { return !l.free; }).map(function (l) { var p = DC.byId(l.id) || {}; return { p: { name: l.name, image: p.image, price_fils: l.price_fils }, qty: l.qty }; }) : lines();
+    var ls = hold ? hold.items.filter(function (l) { return !l.free; }).map(function (l) { var p = DC.byId(l.id) || {}; return { p: { id: l.id, name: l.name, image: p.image, price_fils: l.price_fils, was_fils: p.was_fils }, qty: l.qty }; }) : lines();
     var gifts = hold ? hold.items.filter(function (l) { return l.free; }) : promo ? promo.gifts || [] : [];
-    $("sumLines").innerHTML = ls.length ? ls.map(function (l) { return lineHtml(l.p.name, l.qty, l.p.price_fils, l.p.image); }).join("") +
+    var html = ls.length ? ls.map(function (l) { return lineHtml(l.p.name, l.qty, l.p.price_fils, l.p.image, false, l.p.was_fils); }).join("") +
       gifts.map(function (g) { var p = DC.byId(g.id) || {}; return lineHtml(g.name + " (gift)", g.qty, g.price_fils, p.image, true); }).join("") :
       '<div class="empty" style="padding:var(--space-lg)">Your cart is empty. <a class="link" href="shop.html">Go shopping</a></div>';
+    $("sumLines").innerHTML = html; $("revLines").innerHTML = ls.length ? html : "";
     var f = hold ? hold.delivery_fils : fee(), off = hold ? Math.max(0, hold.discount_fils - hold.items.filter(function (l) { return l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0)) : cashOff();
     var items = hold ? hold.items.filter(function (l) { return !l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0) : goods();
-    $("sumTotals").innerHTML = ls.length ? '<div><span>Items</span><span>' + bd(items) + "</span></div>" +
+    var saved = ls.reduce(function (a, l) { return a + (l.p.was_fils > l.p.price_fils ? (l.p.was_fils - l.p.price_fils) * l.qty : 0); }, 0);
+    var tot = ls.length ? (hold ? '' : '') + "" : "";
+    var totals = ls.length ? '<div><span>Items</span><span>' + bd(items) + "</span></div>" + tot +
       (off ? '<div class="sum__save"><span>Promo ' + esc(hold ? hold.promo || "" : promo.code) + "</span><span>−" + bd(off) + "</span></div>" : "") +
-      "<div><span>" + (pickup && !hold ? "Pickup" : "Delivery") + "</span><span>" + (f === undefined ? "Enter your block" : f === null ? "Not available" : f === 0 ? "Free" : bd(f)) + "</span></div>" +
+      "<div><span>" + (pickup && !hold ? "Pickup" : "Delivery") + "</span><span>" + (f === undefined ? "Enter your block (step 2)" : f === null ? "Not available" : f === 0 ? "Free" : bd(f)) + "</span></div>" +
       '<div class="sum__total"><span>Total</span><span>' + bd(hold ? hold.amount_fils : total()) + "</span></div>" : "";
+    $("sumTotals").innerHTML = totals; $("revTotals").innerHTML = totals;
+    ["saveBox", "revSave"].forEach(function (id) { var e = $(id); e.hidden = !saved; e.innerHTML = saved ? "<span>You saved with the National Day sale</span><b>" + bd(saved) + "</b>" : ""; });
     $("editCart").hidden = !!hold;
+    if (step === 4) drawReview();
   }
   function redraw() { drawFee(); drawSum(); }
   $("fBlock").addEventListener("input", redraw);
@@ -208,7 +233,7 @@
   function showPick() {
     $("addrFields").hidden = !!pickup; $("pickOn").hidden = !pickup; $("pickOpen").hidden = !!pickup;
     if (pickup) $("pickForm").hidden = true;
-    $("hAddr").innerHTML = '<span class="mono">02</span> ' + (pickup ? "Pickup" : "Delivery address"); redraw();
+    $("hAddr").textContent = pickup ? "Pickup" : "Delivery address"; redraw();
   }
   $("pickOpen").addEventListener("click", function () { var f = $("pickForm"); f.hidden = !f.hidden; this.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) $("pickIn").focus(); });
   function applyPick() {
@@ -224,29 +249,55 @@
   $("pickIn").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyPick(); } });
   $("pickRm").addEventListener("click", function () { pickup = null; $("pickIn").value = ""; showPick(); });
 
-  /* ---------- validate ---------- */
-  function invalid(id, msg) { $(id).setAttribute("aria-invalid", "true"); $(id).focus(); $("err").textContent = msg; return false; }
-  function valid() {
-    F.forEach(function (k) { $(k).removeAttribute("aria-invalid"); }); $("err").textContent = "";
-    if (!lines().length) { $("err").textContent = "Your cart is empty."; return false; }
-    if (goods() < DC.minOrder()) { $("err").innerHTML = "The minimum order is " + bd(DC.minOrder()) + ". Add " + bd(DC.minOrder() - goods()) + ' more. <a class="link" href="shop.html">Add more toys</a>'; return false; }
-    if ($("fName").value.trim().split(/\s+/).length < 2) return invalid("fName", "Please enter your first and last name.");
-    if ($("fPhone").value.replace(/[^0-9]/g, "").length < 8) return invalid("fPhone", "Please enter your phone number (8 digits).");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("fEmail").value.trim())) return invalid("fEmail", "Please enter your email so we can send your order confirmation.");
-    if (pickup) return true;
-    if (block() == null) return invalid("fBlock", "Please enter your block number.");
-    if (!$("fRoad").value.trim()) return invalid("fRoad", "Please enter your road number.");
-    if (!$("fHouse").value.trim()) return invalid("fHouse", "Please enter your house or building number.");
-    if (fee() === null) return invalid("fBlock", "Sorry, we don't deliver to block " + block() + " yet.");
+  /* ---------- steps ---------- */
+  var step = 1;
+  function setStep(n) {
+    step = n;
+    [1, 2, 3, 4].forEach(function (i) { $("st" + i).hidden = i !== n; });
+    document.querySelectorAll("#stepper li").forEach(function (li) { var i = +li.dataset.s; li.className = i < n ? "is-done" : i === n ? "is-now" : ""; if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current"); });
+    $("backBtn").hidden = n === 1; $("nextBtn").hidden = n === 4; $("err").textContent = "";
+    if (n === 4) drawReview();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function drawReview() {
+    var rows = [["Name", $("fName").value.trim()], ["Phone", phone()], ["Email", $("fEmail").value.trim()],
+      pickup ? ["Pickup", "You collect it from us"] : ["Deliver to", ["Block " + block(), "Road " + $("fRoad").value.trim(), "House " + $("fHouse").value.trim(), $("fFlat").value.trim() && "Flat " + $("fFlat").value.trim(), $("fArea").value.trim()].filter(Boolean).join(", ")],
+      ["Payment", payCash() ? "Cash on delivery" : "BenefitPay"]];
+    $("revInfo").innerHTML = rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("");
+    $("startPay").textContent = payLabel();
+  }
+  function stepErr(msg, id) { $("err").innerHTML = msg; if (id) { $(id).setAttribute("aria-invalid", "true"); if (step === 2) $(id).focus({ preventScroll: true }); } return false; }
+  function okStep(n) {
+    $("err").textContent = ""; F.forEach(function (k) { $(k).removeAttribute("aria-invalid"); });
+    if (n === 1) {
+      if (!lines().length) return stepErr("Your cart is empty. " + '<a class="link" href="shop.html">Go shopping</a>');
+      if (goods() < DC.minOrder()) return stepErr("The minimum order is " + bd(DC.minOrder()) + ". Add " + bd(DC.minOrder() - goods()) + ' more. <a class="link" href="shop.html">Add more toys</a>');
+    }
+    if (n === 2) {
+      if ($("fName").value.trim().split(/\s+/).length < 2) return stepErr("Please enter your first and last name.", "fName");
+      if ($("fPhone").value.replace(/[^0-9]/g, "").length < 8) return stepErr("Please enter your phone number (8 digits).", "fPhone");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("fEmail").value.trim())) return stepErr("Please enter your email so we can send your order confirmation.", "fEmail");
+      if (!pickup) {
+        if (block() == null) return stepErr("Please enter your block number.", "fBlock");
+        if (!$("fRoad").value.trim()) return stepErr("Please enter your road number.", "fRoad");
+        if (!$("fHouse").value.trim()) return stepErr("Please enter your house or building number.", "fHouse");
+        if (fee() === null) return stepErr("Sorry, we don't deliver to block " + block() + " yet.", "fBlock");
+      }
+    }
     return true;
   }
+  $("nextBtn").addEventListener("click", function () { if (okStep(step)) setStep(step + 1); });
+  $("backBtn").addEventListener("click", function () { setStep(step - 1); });
+
+  /* ---------- validate ---------- */
+  function valid() { for (var n = 1; n <= 2; n++) if (!okStep(n)) { setStep(n); okStep(n); return false; } return true; }
   function errText(e) { var m = (e && e.message) || ""; return /fetch|network|Failed/i.test(m) || !m ? "We couldn't reach the shop. Check your internet and try again." : m; }
 
   /* ---------- 1. save the order ---------- */
   function payCash() { var r = document.querySelector('input[name="pay"]:checked'); return !!r && r.value === "cash"; }
-  function payLabel() { return payCash() ? "Place order · pay cash on delivery" : "Continue to payment"; }
+  function payLabel() { return payCash() ? "Place order · pay cash on delivery" : "Place order and pay with BenefitPay"; }
   document.querySelectorAll('input[name="pay"]').forEach(function (r) { r.addEventListener("change", function () {
-    $("cashNote").hidden = !payCash(); $("benefitSteps").hidden = payCash(); $("startPay").textContent = payLabel();
+    $("cashNote").hidden = !payCash(); $("benefitSteps").hidden = payCash(); $("startPay").textContent = payLabel(); if (step === 4) drawReview();
   }); });
   $("startPay").addEventListener("click", function () {
     if (busy || !valid()) return;
@@ -264,9 +315,9 @@
   });
 
   /* ---------- 2. pay ---------- */
-  function lock(on) { ["pContact", "pAddr"].forEach(function (id) { $(id).classList.toggle("is-locked", on); }); }
+  function lock(on) { $("stepsWrap").hidden = on; $("stepper").hidden = on; }
   function enterPaying(o) {
-    hold = o; lock(true); $("beforePay").hidden = true; $("paying").hidden = false;
+    hold = o; lock(true); $("pPay").hidden = false; $("paying").hidden = false;
     $("holdCode").textContent = o.code; $("payAmt").textContent = bd(o.amount_fils);
     var s = DC.store || {}; $("ibanTx").textContent = String(s.iban || "").replace(/(.{4})/g, "$1 ").trim(); $("accName").textContent = s.account_name ? "IBAN · " + s.account_name : "IBAN";
     drawSum(); tick(); clearInterval(timer); timer = setInterval(tick, 1000);
@@ -279,7 +330,7 @@
   }
   function leavePaying(msg) {
     clearInterval(timer); try { localStorage.removeItem(HOLD); } catch (e) {}
-    hold = null; shot = null; lock(false); $("beforePay").hidden = false; $("paying").hidden = true; resetShot(); $("checkRes").innerHTML = "";
+    hold = null; shot = null; lock(false); $("pPay").hidden = true; $("paying").hidden = true; setStep(4); resetShot(); $("checkRes").innerHTML = "";
     $("err").textContent = msg || ""; redraw();
   }
   $("copyIban").addEventListener("click", function () {
@@ -342,9 +393,10 @@
     hold = null; lock(false); $("coArea").hidden = true; $("doneArea").hidden = false; window.scrollTo(0, 0);
     $("doneName").textContent = (o.name || "").split(" ")[0] || "friend"; $("doneCode").textContent = o.code;
     $("doneTrack").href = "track.html?code=" + encodeURIComponent(o.code);
-    $("doneLines").innerHTML = (o.items || []).map(function (l) { var p = DC.byId(l.id) || {}; return lineHtml(l.name + (l.free ? " (gift)" : ""), l.qty, l.price_fils, p.image, l.free); }).join("");
+    $("doneLines").innerHTML = (o.items || []).map(function (l) { var p = DC.byId(l.id) || {}; return lineHtml(l.name + (l.free ? " (gift)" : ""), l.qty, l.price_fils, p.image, l.free, p.was_fils); }).join("");
+    var savedAll = (o.items || []).reduce(function (a, l) { var w = wasOf(l.id); return a + (!l.free && w > l.price_fils ? (w - l.price_fils) * l.qty : 0); }, 0);
     var giftv = (o.items || []).filter(function (l) { return l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0), off = Math.max(0, (o.discount_fils || 0) - giftv);
-    $("doneTotals").innerHTML = (off ? '<div class="sum__save"><span>Promo</span><span>−' + bd(off) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" +
+    $("doneTotals").innerHTML = (savedAll ? '<div class="sum__save"><span>You saved with the sale</span><span>' + bd(savedAll) + "</span></div>" : "") + (off ? '<div class="sum__save"><span>Promo</span><span>−' + bd(off) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" +
       '<div class="sum__total"><span>' + (o.cash ? "Pay in cash" : "Paid") + "</span><span>" + bd(o.amount_fils) + "</span></div>";
     $("doneBadge").textContent = o.cash ? "Order placed · cash on delivery" : "Payment confirmed";
     $("doneMsg").textContent = (o.cash ? "Please have " + bd(o.amount_fils) + " in cash ready when we arrive. " : "") + (o.pickup ? "We'll message you when your order is ready to collect. We've also sent the details to your email." : ((DC.store || {}).delivery_text || "We'll message you before we deliver."));
@@ -362,6 +414,7 @@
       });
     }
   } catch (e) {}
+  setStep(1); window.scrollTo(0, 0);
   redraw();
 })();
 </script>

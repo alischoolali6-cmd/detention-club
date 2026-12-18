@@ -612,3 +612,23 @@ body.adm-body h1, body.adm-body h2 { font-family: var(--font-body); text-transfo
 /* friends pickup code (checkout) */
 .pickup { display: grid; gap: var(--space-sm); font-size: var(--text-sm); }
 .pickup .phone-row { max-width: 360px; grid-template-columns: minmax(0, 1fr) auto; }
+
+/* no zoom on phones: inputs 16px+, and no double-tap zoom when tapping +/- or buttons quickly */
+input, select, textarea { font-size: max(16px, 1rem); }
+.search input, .ask__form input, .sort { font-size: 16px; }
+button, a, summary, label, .qty, .chip, .paypick__opt { touch-action: manipulation; }
+
+/* checkout steps */
+.stepper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 var(--space-lg); padding: 0; list-style: none; }
+.stepper li { display: grid; gap: 4px; font-size: var(--text-xs); font-weight: 600; color: var(--color-ink-3); text-align: center; }
+.stepper li::before { content: ""; height: 5px; border-radius: 3px; background: var(--color-line-strong); }
+.stepper li.is-done::before, .stepper li.is-now::before { background: var(--color-accent); }
+.stepper li.is-now { color: var(--color-ink); }
+.stepnav { display: flex; gap: var(--space-sm); margin-top: var(--space-md); }
+.stepnav .btn { flex: 1; }
+.step[hidden] { display: none !important; }
+.sum__was { color: var(--color-ink-3); text-decoration: line-through; margin-right: 6px; }
+.savebox { padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-accent-soft); font-weight: 600; font-size: var(--text-sm); display: flex; justify-content: space-between; gap: var(--space-md); }
+.review dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 4px 12px; font-size: var(--text-sm); }
+.review dt { color: var(--color-ink-3); } .review dd { margin: 0; overflow-wrap: anywhere; }
+.co--one { grid-template-columns: minmax(0, 1fr); max-width: 680px; margin: 0 auto; }
