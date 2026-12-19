@@ -287,47 +287,11 @@
         (sub < minOrder() ? '<p class="min-note">Minimum order is ' + bd(minOrder()) + '. Add ' + bd(minOrder() - sub) + ' more to check out.</p><button class="btn btn--accent btn--block" disabled>Checkout · ' + bd(sub) + '</button>' : '<a class="btn btn--accent btn--block" href="checkout.html">Checkout · ' + bd(sub) + '</a>') + '<button class="btn btn--ghost btn--block" data-close>Keep shopping</button></div>' : "");
   }
 
-  /* ---------- AI assistant ---------- */
-  var askOpen = false, askLog = [];
-  try { askLog = JSON.parse(sessionStorage.getItem("dc_ask") || "[]") || []; } catch (e) { askLog = []; }
+  /* ---------- Questions shortcut (tap-to-answer FAQ on the home page; no typing, no AI) ---------- */
   function askUI() {
     if ($("#askBtn") || document.body.dataset.noAsk != null) return;
-    var b = document.createElement("button"); b.className = "ask-btn"; b.id = "askBtn"; b.type = "button"; b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "askBox");
-    b.innerHTML = ICON.chat + "<span>Ask us anything</span>"; document.body.appendChild(b);
-    var box = document.createElement("section"); box.className = "ask"; box.id = "askBox"; box.setAttribute("aria-label", "Shop assistant"); box.hidden = true;
-    box.innerHTML = '<div class="ask__head"><span class="ask__dot" aria-hidden="true"></span><div style="flex:1"><h2>Shop assistant</h2><p>AI answers about products, delivery and payment</p></div><button class="icon-btn" data-ask-close aria-label="Close assistant">' + ICON.x + "</button></div>" +
-      '<div class="ask__log" id="askLog" aria-live="polite"></div><div class="ask__sugs" id="askSugs"></div>' +
-      '<form class="ask__form" id="askForm"><label class="vh" for="askIn">Your question</label><input id="askIn" maxlength="500" autocomplete="off" placeholder="Ask about a product, delivery…"><button class="btn btn--sm" style="min-height:44px" aria-label="Send">' + ICON.send + "</button></form>";
-    document.body.appendChild(box);
-    b.addEventListener("click", function () { askOpen ? closeAsk() : openAsk(); });
-    box.querySelector("[data-ask-close]").addEventListener("click", closeAsk);
-    box.querySelector("#askForm").addEventListener("submit", function (e) { e.preventDefault(); var v = $("#askIn").value.trim(); if (v) { $("#askIn").value = ""; ask(v); } });
-    box.querySelector("#askSugs").addEventListener("click", function (e) { var s = e.target.closest("button"); if (s) ask(s.textContent); });
-    box.querySelector("#askLog").addEventListener("click", function (e) { var a = e.target.closest("a[href^='#p-']"); if (a) { e.preventDefault(); openProduct(a.getAttribute("href").slice(3)); } });
-    drawAsk();
-  }
-  function openAsk() { var box = $("#askBox"); box.hidden = false; requestAnimationFrame(function () { box.classList.add("is-open"); $("#askIn").focus(); }); askOpen = true; $("#askBtn").setAttribute("aria-expanded", "true"); }
-  function closeAsk() { var box = $("#askBox"); box.classList.remove("is-open"); setTimeout(function () { if (!askOpen) box.hidden = true; }, 240); askOpen = false; $("#askBtn").setAttribute("aria-expanded", "false"); $("#askBtn").focus(); }
-  function fmt(t) { return esc(t).replace(/\[([^\]]{1,80})\]\(#p-(\d+)\)/g, '<a href="#p-$2">$1</a>').replace(/\*\*([^*]{1,120})\*\*/g, "<b>$1</b>"); }
-  function drawAsk(typing) {
-    var log = $("#askLog"); if (!log) return;
-    var hello = '<div class="msg msg--bot">Hi! I can help you pick a toy, check prices and stock, or explain delivery and payment (Benefit or cash). What are you looking for?</div>';
-    log.innerHTML = hello + askLog.map(function (m) { return '<div class="msg ' + (m.role === "user" ? "msg--me" : "msg--bot") + '">' + (m.role === "user" ? esc(m.content) : fmt(m.content)) + "</div>"; }).join("") +
-      (typing ? '<div class="msg msg--bot msg--typing" aria-label="Assistant is typing"><i></i><i></i><i></i></div>' : "");
-    $("#askSugs").innerHTML = askLog.length ? "" : ["What's your best squishy?", "How much is delivery?", "How do I pay?", "Something under 1 BD"].map(function (s) { return '<button type="button">' + esc(s) + "</button>"; }).join("");
-    log.scrollTop = log.scrollHeight;
-  }
-  var asking = false;
-  function ask(q) {
-    if (asking) return; if (!askOpen) openAsk();
-    askLog.push({ role: "user", content: q }); asking = true; drawAsk(true); track("chat");
-    var done = function (text) { askLog.push({ role: "assistant", content: text }); askLog = askLog.slice(-20); try { sessionStorage.setItem("dc_ask", JSON.stringify(askLog)); } catch (e) {} asking = false; drawAsk(); };
-    if (!sb) return done("The assistant is offline right now. Message us on Instagram @detention_club67.");
-    sb.functions.invoke("shop-assistant", { body: { messages: askLog.slice(-10), visitor_id: vid } }).then(function (r) {
-      var d = r.data;
-      if (r.error || !d) return done("The assistant isn't available right now. You can message us on Instagram @detention_club67 and we'll reply quickly.");
-      done(d.ok ? d.answer : d.message || "Sorry, something went wrong. Please try again.");
-    }, function () { done("I couldn't connect. Check your internet and try again."); });
+    var b = document.createElement("a"); b.className = "ask-btn"; b.id = "askBtn"; b.href = "index.html#faq";
+    b.innerHTML = ICON.chat + "<span>Questions</span>"; document.body.appendChild(b);
   }
 
   /* ---------- sale band (moved below the intro; change SALE_BAND_POS to "header" to put it back under the header) ---------- */
