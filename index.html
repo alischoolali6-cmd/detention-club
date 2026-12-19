@@ -53,15 +53,9 @@
 
   <section class="section" id="faq">
     <div class="wrap faq">
-      <div><h2 style="font-size:var(--text-2xl)">Questions</h2><p class="muted" style="margin-top:var(--space-sm)">Can't find your answer? Ask our assistant (bottom right) or message us on <a href="https://www.instagram.com/detention_club67/" target="_blank" rel="noopener">Instagram</a>.</p></div>
-      <div>
-        <details open><summary>How much is delivery?</summary><p id="faqFee">It depends on your block number. Type your block at checkout and you'll see the exact fee before you pay.</p></details>
-        <details><summary>How long does delivery take?</summary><p id="faqDays">Usually 1 to 2 days. We message you on the phone number you give us before we come.</p></details>
-        <details><summary>How do I pay?</summary><p>Two ways. <b>Benefit:</b> at checkout you get our IBAN, send the total with BenefitPay and upload the screenshot from the Transactions tab; our AI confirms your order in a few seconds. <b>Cash on delivery:</b> choose cash at checkout and pay the driver when your toys arrive. Please have the exact amount ready.</p></details>
-        <details><summary>Is it safe to upload my payment screenshot?</summary><p>Yes. It is only used to check that your payment arrived and is stored privately. Only the shop owner can see it.</p></details>
-        <details><summary>Can I cancel?</summary><p>Yes. Before you pay by Benefit, press "Cancel order" on the payment step. For cash orders, or after paying, message us on Instagram with your order code.</p></details>
-        <details><summary>Do you have promo codes?</summary><p>Sometimes. If you have one, type it at checkout before paying.</p></details>
-      </div>
+      <div><h2 style="font-size:var(--text-2xl)">Questions</h2><p class="muted" id="faqIntro" style="margin-top:var(--space-sm)">Tap a question to see the answer.</p>
+        <div class="faq-lang" role="group" aria-label="Language"><button type="button" class="faq-lang__b" data-lang="en" aria-pressed="true">English</button><button type="button" class="faq-lang__b" data-lang="ar" aria-pressed="false" lang="ar">العربية</button></div></div>
+      <div id="faqList" class="faq-list"></div>
     </div>
   </section>
 </main>
@@ -97,16 +91,64 @@
   function drawFacts(s) {
     var days = s.delivery_days || "1 to 2 days";
     $("howDays").textContent = "Type your block at checkout to see the delivery fee" + (s.delivery_default_fils != null ? " (most blocks " + bd(s.delivery_default_fils) + ")" : "") + ". We deliver in " + days + ".";
-    $("faqDays").textContent = "Usually " + days + ". We message you on the phone number you give us before we come.";
-    if (s.delivery_default_fils != null) $("faqFee").textContent = "It depends on your block. Most blocks are " + bd(s.delivery_default_fils) + ". Type your block at checkout and you'll see the exact fee before you pay." + (s.free_delivery_over_fils ? " Delivery is free when your toys cost " + bd(s.free_delivery_over_fils) + " or more." : "");
     var rv = s.recent_reviews || [];
     $("reviews").hidden = rv.length < 1;
     $("quotes").innerHTML = rv.slice(0, 3).map(function (r) {
       return '<figure class="quote" style="margin:0"><span class="stars">' + new Array(r.rating + 1).join(DC.ICON.star) + "</span><p>" + esc(r.comment) + "</p><footer>" + esc(r.name) + " · bought " + esc(r.product) + "</footer></figure>";
     }).join("");
   }
+
+  /* ---------- tap-to-answer FAQ (fixed answers, no AI) ---------- */
+  var FAQ = [
+    { q: ["What is Detention Club?", "ما هو ديتنشن كلوب؟"], a: ["Detention Club is a small toy shop in Bahrain, run by a student. We sell fun, cheap toys like squishies, trend glasses and phone cups.", "ديتنشن كلوب متجر ألعاب صغير في البحرين، يديره طالب. نبيع ألعابًا ممتعة وبأسعار رخيصة مثل السكويشي والنظارات العصرية وأكواب الهاتف."] },
+    { q: ["Who is the owner?", "من هو صاحب المتجر؟"], a: ["The shop is run by a student. It started as a Year 10 Business Studies project, then a charity stall, then a stall at Bahrain National Day.", "يدير المتجر طالب. بدأ كمشروع في مادة إدارة الأعمال للصف العاشر، ثم تحوّل إلى كشك خيري، ثم كشك في اليوم الوطني للبحرين."] },
+    { q: ["What is the best squishy?", "ما أفضل سكويشي؟"], a: ["It depends on what you like! Our best sellers are the Watermelon Squishy (0.500 BD), the Carrot Squishy (1.200 BD) and the Peanut Squishy (1.300 BD). Tap Shop to see them all.", "يعتمد على ذوقك! الأكثر مبيعًا عندنا: سكويشي البطيخ (0.500 د.ب)، وسكويشي الجزر (1.200 د.ب)، وسكويشي الفول السوداني (1.300 د.ب). افتح المتجر لترى الكل."], link: ["shop.html", "Shop", "المتجر"] },
+    { q: ["How does delivery work?", "كيف يعمل التوصيل؟"], a: ["We deliver to your door in 1 to 2 days. The delivery fee depends on your block. You will see the exact fee at checkout.", "نوصّل لباب بيتك خلال يوم إلى يومين. تعتمد رسوم التوصيل على مجمّعك، وسترى الرسوم بالتحديد عند إتمام الطلب."] },
+    { q: ["How can I pay?", "كيف أدفع؟"], a: ["You can pay with BenefitPay, or pay cash when your order arrives (cash on delivery).", "يمكنك الدفع عبر بنفت باي، أو الدفع نقدًا عند الاستلام."] },
+    { q: ["Is there a minimum order?", "هل يوجد حد أدنى للطلب؟"], a: ["Yes. The minimum order is 2.000 BD.", "نعم. الحد الأدنى للطلب هو 2.000 د.ب."] },
+    { q: ["How do I track my order?", "كيف أتتبع طلبي؟"], a: ["Open the Track Order page and type your order code. It looks like DC-XXXXXX.", "افتح صفحة تتبع الطلب وأدخل رمز طلبك. يكون بهذا الشكل: DC-XXXXXX."], link: ["track.html", "Track Order", "تتبع الطلب"] },
+    { q: ["Which toys are in stock?", "ما الألعاب المتوفرة؟"], live: "stock", link: ["shop.html", "Shop", "المتجر"] },
+    { q: ["How do I cancel my order?", "كيف ألغي طلبي؟"], a: ["You can cancel any time before your order is sent for delivery. Email us as soon as you can and give your order code.", "يمكنك إلغاء طلبك قبل إرساله للتوصيل. راسلنا بأسرع وقت مع ذكر رمز الطلب."] },
+    { q: ["Why is the shop open for a short time?", "لماذا المتجر مفتوح لفترة قصيرة؟"], a: ["We are selling the toys left over from our National Day stall at sale prices. When they are sold out, the shop closes.", "نبيع الألعاب المتبقية من كشك اليوم الوطني بأسعار التخفيض. عندما تنتهي الكمية سيُغلق المتجر."] },
+    { q: ["How can I contact you?", "كيف أتواصل معكم؟"], a: ["Email us at detentionclub0@gmail.com. We will reply as soon as we can.", "راسلنا على detentionclub0@gmail.com. سنردّ عليك بأقرب وقت."], mail: true }
+  ];
+  var AR_NAME = { "watermelon": "سكويشي البطيخ", "butter": "سكويشي الزبدة", "yellow cheese": "سكويشي الجبن الأصفر", "carrot": "سكويشي الجزر", "banana": "سكويشي الموز", "peanut": "سكويشي الفول السوداني", "trend glasses": "نظارات عصرية", "silicone phone cup": "أكواب هاتف من السيليكون" };
+  var faqLang = 0, faqOpen = -1;
+  function arName(n) { var k = String(n).toLowerCase().replace(/\s*squishy$/, "").trim(); return AR_NAME[k] || n; }
+  function stockAnswer(l) {
+    var ps = DC.products().filter(inStock);
+    if (!ps.length) return l ? "لا توجد ألعاب متوفرة الآن. افتح المتجر لترى المتوفر اليوم." : "Right now nothing is in stock. Open the Shop to see what is left today.";
+    if (l) return "المتوفر الآن: " + ps.map(function (p) { return arName(p.name); }).join("، ") + ". افتح المتجر لترى المتوفر اليوم.";
+    return "Right now we have " + ps.map(function (p) { return p.name; }).join(", ") + ". Open the Shop to see what is left today.";
+  }
+  function faqBody(it) {
+    var l = faqLang, t = it.live === "stock" ? stockAnswer(l) : it.a[l], h = esc(t);
+    if (it.mail) h = h.replace("detentionclub0@gmail.com", '<a href="mailto:detentionclub0@gmail.com" dir="ltr">detentionclub0@gmail.com</a>');
+    if (it.link) h += ' <a class="faq-a__go" href="' + it.link[0] + '">' + esc(it.link[l + 1]) + (l ? " ←" : " →") + "</a>";
+    return h;
+  }
+  function drawFaq() {
+    var l = faqLang, rtl = l === 1;
+    var list = $("faqList"); list.setAttribute("dir", rtl ? "rtl" : "ltr"); list.lang = rtl ? "ar" : "en";
+    list.innerHTML = FAQ.map(function (it, i) {
+      var o = i === faqOpen;
+      return '<div class="faq-item' + (o ? " is-open" : "") + '"><button type="button" class="faq-q" id="faqQ' + i + '" aria-expanded="' + o + '" aria-controls="faqA' + i + '" data-i="' + i + '"><span>' + esc(it.q[l]) + '</span></button>' +
+        '<div class="faq-a" id="faqA' + i + '" role="region" aria-labelledby="faqQ' + i + '"' + (o ? "" : " hidden") + "><p>" + faqBody(it) + "</p></div></div>";
+    }).join("");
+    $("faqIntro").textContent = rtl ? "اضغط على سؤال لترى الجواب." : "Tap a question to see the answer.";
+    $("faqIntro").setAttribute("dir", rtl ? "rtl" : "ltr");
+    document.querySelectorAll(".faq-lang__b").forEach(function (b) { b.setAttribute("aria-pressed", String((b.dataset.lang === "ar") === rtl)); });
+  }
+  $("faqList").addEventListener("click", function (e) {
+    var b = e.target.closest(".faq-q"); if (!b) return;
+    var i = +b.dataset.i; faqOpen = faqOpen === i ? -1 : i; drawFaq(); if (faqOpen >= 0) $("faqQ" + i).focus();
+  });
+  document.querySelector(".faq-lang").addEventListener("click", function (e) {
+    var b = e.target.closest(".faq-lang__b"); if (!b) return; faqLang = b.dataset.lang === "ar" ? 1 : 0; drawFaq();
+  });
+  drawFaq();
   var painted = false;
-  DC.onStore(function (s) { drawBubbles(); drawMore(); drawFacts(s); painted = true; });
+  DC.onStore(function (s) { drawBubbles(); drawMore(); drawFacts(s); drawFaq(); painted = true; });
   DC.fresh.then(function (s) { if (!s && !painted) $("moreGrid").innerHTML = '<div class="empty" style="grid-column:1/-1">We couldn\'t load the toys. Check your internet and refresh the page.</div>'; });
   window.DCShop = { setCat: function (c) { location.href = "shop.html#cat=" + encodeURIComponent(c); } };
 })();
