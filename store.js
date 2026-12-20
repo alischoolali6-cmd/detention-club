@@ -60,11 +60,23 @@
 
   /* ---------- catalogue: cached copy renders instantly, fresh copy replaces it ---------- */
   var store = null, listeners = [];
-  try { var c = JSON.parse(localStorage.getItem("dc_store") || "null"); if (c && c.products) store = c; } catch (e) {}
+  // our own photos: an advert photo as the main picture, and one photo per colour so people see the colour before they pick it
+  var PHOTOS = {
+    10: { main: "images/cup-ad.jpg", opts: { "Dark pink": "images/cup-dark-pink.jpg", "Pink": "images/cup-pink.jpg", "Light pink": "images/cup-light-pink.jpg", "Purple": "images/cup-purple.jpg", "Red": "images/cup-red.jpg", "Orange": "images/cup-orange.jpg" } }
+  };
+  function withPhotos(st) {
+    (st && st.products || []).forEach(function (p) {
+      var x = PHOTOS[p.id]; if (!x) return;
+      p.image = x.main; p.optImg = x.opts;
+      p.images = (p.variants || []).map(function (o) { return x.opts[o.name]; }).filter(Boolean);
+    });
+    return st;
+  }
+  try { var c = JSON.parse(localStorage.getItem("dc_store") || "null"); if (c && c.products) store = withPhotos(c); } catch (e) {}
   function onStore(f) { listeners.push(f); if (store) f(store); }
   var fresh = !sb ? Promise.resolve(store) : sb.rpc("po_store").then(function (r) {
     if (r.error || !r.data) return store;
-    store = r.data; try { localStorage.setItem("dc_store", JSON.stringify(store)); } catch (e) {}
+    store = withPhotos(r.data); try { localStorage.setItem("dc_store", JSON.stringify(store)); } catch (e) {}
     pruneCart(); listeners.forEach(function (f) { f(store); });
     return store;
   }, function () { return store; });
@@ -196,7 +208,7 @@
       '<h2 id="pvTitle">' + esc(p.name) + '</h2><div class="card__meta">' + stars(p.rating, p.reviews) + (p.sold >= 5 ? '<span>· ' + p.sold + " sold</span>" : "") + "</div>" +
       '<div class="pv__price">' + bd(p.price_fils) + (onSale(p) ? ' <s class="was">' + bd(p.was_fils) + '</s> <span class="save">Save ' + salePct(p) + "%</span>" : "") + "</div>" +
       (opts ? '<div class="opts"><span class="opts__label">' + esc(p.variant_label || "Option") + ': <b id="pvOptName">' + esc(sel || "") + "</b></span><div class=\"opts__list\" role=\"radiogroup\" aria-label=\"" + esc(p.variant_label || "Option") + "\">" +
-        p.variants.map(function (o) { var out = o.stock != null && o.stock <= 0; return '<button type="button" class="opt" role="radio" data-opt="' + esc(o.name) + '" aria-checked="' + (o.name === sel) + '"' + (out ? " disabled" : "") + "><span>" + esc(o.name) + "</span><small>" + (out ? "Out of stock" : o.stock == null ? "" : o.stock + " left") + "</small></button>"; }).join("") + "</div></div>" : "") +
+        p.variants.map(function (o) { var out = o.stock != null && o.stock <= 0; var oi = p.optImg && p.optImg[o.name]; return '<button type="button" class="opt' + (oi ? " opt--photo" : "") + '" role="radio" data-opt="' + esc(o.name) + '" aria-checked="' + (o.name === sel) + '"' + (out ? " disabled" : "") + ">" + (oi ? '<img src="' + esc(oi) + '" alt="" loading="lazy">' : "") + "<span>" + esc(o.name) + "</span><small>" + (out ? "Out of stock" : o.stock == null ? "" : o.stock + " left") + "</small></button>"; }).join("") + "</div></div>" : "") +
       (max > 0 ? '<div class="pv__buy"><div class="qty" aria-label="Quantity"><button data-q="-1" aria-label="Less">−</button><output id="pvQ">1</output><button data-q="1" aria-label="More">+</button></div>' +
         '<button class="btn btn--accent" data-add data-autofocus>' + ICON.bag + " Add to cart</button></div>"
         : '<button class="btn btn--block" disabled>Out of stock</button>') +
@@ -207,8 +219,14 @@
       "<span><b>Pay with BenefitPay.</b> Upload the screenshot at checkout and it is confirmed in seconds.</span></div>" +
       '<section class="reviews" aria-label="Reviews"><h3>Reviews <button class="link" data-write>Write a review</button></h3><form id="rvForm" hidden style="display:grid;gap:10px"></form><div id="rvList"><div class="skel" style="aspect-ratio:auto;height:48px"></div></div></section>' +
       "</div></div>";
+    var showImg = function (src) {
+      var im = pvEl.querySelector("#pvImg"); if (!im || im.getAttribute("src") === src) return;
+      im.classList.remove("is-swap"); void im.offsetWidth; im.src = src; im.classList.add("is-swap");
+      pvEl.querySelectorAll("[data-img]").forEach(function (b) { b.setAttribute("aria-current", String(b.dataset.img === src)); });
+    };
+    pvEl._show = showImg;
     pvEl._opt = function () { return sel; };
-    pvEl._setOpt = function (v) { sel = v; max = maxQty(p, v); var nm = pvEl.querySelector("#pvOptName"); if (nm) nm.textContent = v; pvEl.querySelectorAll("[data-opt]").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.opt === v)); }); setQ(q); };
+    pvEl._setOpt = function (v, keepImg) { sel = v; max = maxQty(p, v); if (!keepImg && p.optImg && p.optImg[v]) showImg(p.optImg[v]); var nm = pvEl.querySelector("#pvOptName"); if (nm) nm.textContent = v; pvEl.querySelectorAll("[data-opt]").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.opt === v)); }); setQ(q); };
     var setQ = function (n) { q = Math.max(1, Math.min(max, n)); var o = pvEl.querySelector("#pvQ"); if (o) o.textContent = q; var bs = pvEl.querySelectorAll("[data-q]"); if (bs.length) { bs[0].disabled = q <= 1; bs[1].disabled = q >= max; } };
     pvEl._q = function () { return q; }; pvEl._setQ = setQ; setQ(1);
     showSheet(pvEl); track("product", p.id);
@@ -218,7 +236,7 @@
   function pvClick(e) {
     var t = e.target;
     if (t.closest("[data-close]")) return closeSheet();
-    var im = t.closest("[data-img]"); if (im) { pvEl.querySelector("#pvImg").src = im.dataset.img; pvEl.querySelectorAll("[data-img]").forEach(function (b) { b.setAttribute("aria-current", b === im); }); return; }
+    var im = t.closest("[data-img]"); if (im) { pvEl._show(im.dataset.img); var pp = byId(pvId), on = pp && pp.optImg ? Object.keys(pp.optImg).filter(function (k) { return pp.optImg[k] === im.dataset.img; })[0] : null; var ob0 = on && pvEl.querySelector('[data-opt="' + on + '"]'); if (ob0 && !ob0.disabled) pvEl._setOpt(on, true); return; }
     var ob = t.closest("[data-opt]"); if (ob && !ob.disabled) return pvEl._setOpt(ob.dataset.opt);
     var qb = t.closest("[data-q]"); if (qb) return pvEl._setQ(pvEl._q() + +qb.dataset.q);
     if (t.closest("[data-add]")) { if (addToCart(pvId, pvEl._q(), pvEl._opt())) { var b = t.closest("[data-add]"); b.innerHTML = ICON.bag + " Added · " + inCartCount(pvId) + " in cart"; setTimeout(function () { b.innerHTML = ICON.bag + " Add to cart"; }, 1400); toast("Added to your cart"); } return; }
