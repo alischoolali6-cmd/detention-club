@@ -55,6 +55,9 @@ function totals(o: any) {
   t += o.pickup ? "Pickup: no delivery fee\n" : `Delivery: ${o.delivery_fils ? bd(o.delivery_fils) : "Free"}\n`;
   return t + `Total: ${bd(o.amount_fils)} (${o.pay_method === "cash" ? "cash" : "paid by BenefitPay"})`;
 }
+// Parcel pickup: the NEXT day at PICKUP_HOUR (default 12 = 12:00 noon, Bahrain). Same Day = delivered within 6 hours of pickup.
+function nextDayPickup() { const h = Number(env("PICKUP_HOUR", "12")); const d = new Date(Date.now() + 27 * 3600e3); return d.toISOString().slice(0, 10) + "T" + String(h).padStart(2, "0") + ":00:00+03:00"; }
+function pickupWords(iso: string) { const d = new Date(iso); const day = d.toLocaleDateString("en-GB", { timeZone: "Asia/Bahrain", weekday: "long", day: "numeric", month: "long" }); const h = Number(iso.slice(11, 13)); const hh = (x: number) => (x % 12 || 12) + ":00 " + (x < 12 ? "am" : "pm"); return { day, at: h === 12 ? "12:00 noon" : hh(h), by: hh(Math.min(h + 6, 23)) }; }
 function email(o: any, step: string) {
   const hi = `Dear ${String(o.name).split(" ")[0]},\n\n`;
   if (step === "confirm") return { subject: `Order confirmed - Detention Club (${o.code})`, text: hi +
@@ -64,7 +67,7 @@ function email(o: any, step: string) {
     `Track your order any time:\n${trackLink(o)}\n\n${SIGN}` };
   if (step === "ready") return o.pickup
     ? { subject: `Your order is ready to collect - Detention Club (${o.code})`, text: hi + `Good news: your order ${o.code} is packed and ready to collect.\n\n${itemsText(o)}\n\n${cashDue(o) ? "Please bring " + bd(o.amount_fils) + " in cash.\n\n" : ""}Track your order:\n${trackLink(o)}\n\n${SIGN}` }
-    : { subject: `Your order is on the way - Detention Club (${o.code})`, text: hi + `Your order ${o.code} is on its way to you today.\n\nAddress: ${addr(o)}\n${cashDue(o) ? "Please have " + bd(o.amount_fils) + " in cash ready for the driver.\n" : ""}Please keep your phone nearby so the driver can call you.\n\nFollow it here:\n${trackLink(o)}\n\n${SIGN}` };
+    : { subject: `Your order is on the way - Detention Club (${o.code})`, text: hi + `Your order ${o.code} is packed and a Parcel driver is booked.\n\nPickup: ${pickupWords(o._pickup || nextDayPickup()).day} at ${pickupWords(o._pickup || nextDayPickup()).at}. It will reach you within 6 hours of pickup (by about ${pickupWords(o._pickup || nextDayPickup()).by}).\n\nAddress: ${addr(o)}\n${cashDue(o) ? "Please have " + bd(o.amount_fils) + " in cash ready for the driver.\n" : ""}Please keep your phone nearby so the driver can call you.\n\nFollow it here:\n${trackLink(o)}\n\n${SIGN}` };
   return { subject: `Thank you for your order - Detention Club (${o.code})`, text: hi +
     `Thank you for ordering from Detention Club. We hope you love your toys!\n\nIt would mean a lot to us if you left a quick review: open any toy in our shop and press "Write a review", using your order code ${o.code}.\n${SITE()}/shop.html\n\nThank you for supporting a student-run shop.\n\n${SIGN}` };
 }
@@ -95,7 +98,7 @@ async function bookParcel(o: any) {
   const at = (n: number) => { const b = blocks.find((x: any) => +x.id === +n); if (!b) throw new Error("Block " + n + " not in Parcel's list"); return { lat: +b.latitude, lng: +b.longitude }; };
   const d = await parcelApi("POST", "/api/v4/task", tk, {
     type: 1, vehicle: env("PARCEL_VEHICLE", "Bike"),
-    pickup: { name: "Detention Club", phone: e164(env("PICKUP_PHONE")), address: { fullAddress: env("PICKUP_ADDRESS"), location: at(+env("PICKUP_BLOCK")) }, instant: false },
+    pickup: { name: "Detention Club", phone: e164(env("PICKUP_PHONE")), address: { fullAddress: env("PICKUP_ADDRESS"), location: at(+env("PICKUP_BLOCK")) }, instant: false, time: (o._pickup = nextDayPickup()) },   // next day 12:00, Same Day service
     deliveries: [{ name: o.name, phone: e164(o.phone), notes: [o.code, o.address_note].filter(Boolean).join(" · "), address: { fullAddress: addr(o), location: { ...at(o.block), accurate: false } },
       cashCollected: cashDue(o) ? o.amount_fils / 1000 : 0, orderId: o.code }],
   });

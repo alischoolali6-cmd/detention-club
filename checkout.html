@@ -6,7 +6,7 @@
 <title>Checkout · Detention Club</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700..900&family=Hanken+Grotesk:wght@400..700&family=IBM+Plex+Mono:wght@500&display=swap"><link rel="stylesheet" href="site.css">
 </head>
 <body data-no-ask>
 <header id="bar"></header>
@@ -74,7 +74,6 @@
           <details id="letterBox" hidden><summary class="link" style="list-style:none">A note from Detention Club for you</summary><div class="letter" id="letterText" style="margin-top:10px"></div></details>
           <fieldset class="paypick" id="payPick" hidden><legend class="vh">How do you want to pay?</legend>
             <label class="paypick__opt"><input type="radio" name="pay" value="benefit" checked><span><b>Benefit</b><small>Pay now with BenefitPay</small></span></label>
-            <label class="paypick__opt"><input type="radio" name="pay" value="cash"><span><b>Cash on delivery</b><small>Pay the driver when it arrives</small></span></label>
           </fieldset>
           <p class="paycash" id="cashNote" hidden>We save your order now and you pay <b>in cash</b> when we deliver. Please have the exact amount ready.</p>
           <ol class="paysteps" id="benefitSteps">
@@ -198,7 +197,8 @@
   function redraw() { drawFee(); drawSum(); }
   $("fBlock").addEventListener("input", redraw);
   DC.onStore(function (s) {
-    $("payPick").hidden = !s.cash_ok; if (!s.cash_ok) { var bn = document.querySelector('input[name="pay"][value="benefit"]'); if (bn && !bn.checked) { bn.checked = true; bn.dispatchEvent(new Event("change")); } }
+    var cashOk = false;   // cash on delivery switched off: BenefitPay only
+    $("payPick").hidden = !cashOk; if (!cashOk) { var bn = document.querySelector('input[name="pay"][value="benefit"]'); if (bn && !bn.checked) { bn.checked = true; bn.dispatchEvent(new Event("change")); } }
     $("holdMin").textContent = s.hold_minutes || 30;
     $("closedNote").hidden = !!s.orders_open; $("startPay").disabled = !s.orders_open;
     redraw();

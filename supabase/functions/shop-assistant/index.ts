@@ -43,7 +43,7 @@ async function storeFacts(): Promise<string> {
     `- The fee depends on the customer's block number and is shown at checkout as soon as they type their block.` + (fee != null ? ` Most blocks: ${bd(fee)}.` : ""),
     s?.free_delivery_over_fils ? `- Free delivery when the items cost ${bd(s.free_delivery_over_fils)} or more.` : "- There is no free-delivery offer right now.",
     "", "PAYMENT:",
-    s?.cash_ok ? "- Two ways: BenefitPay, or cash on delivery (pay the driver when it arrives). No cards." : "- BenefitPay only. No cash, no cards.",
+    "- BenefitPay only. No cash on delivery, no cards.",
     "- BenefitPay: at checkout the customer presses 'I'm ready to pay', sends the exact total (or more) by BenefitPay, then uploads a screenshot of the payment from the BenefitPay Transactions tab. An AI checks the screenshot in seconds and confirms the order.",
     `- With BenefitPay they have ${s?.hold_minutes || 30} minutes to pay after saving the order. Paying less than the total is not accepted.`,
     "- Minimum order: 2.000 BD of items.",

@@ -139,7 +139,7 @@
       '<div><h3>Shop</h3><a href="shop.html">All toys</a><a href="shop.html#cat=squish" data-cat="squish">Squishies</a><a href="shop.html#cat=fidget" data-cat="fidget">Fidgets &amp; desk</a><a href="shop.html#cat=fun" data-cat="fun">Fun &amp; party</a></div>' +
       '<div><h3>Orders</h3><a href="track.html">Track your order</a><a href="index.html#how">Delivery &amp; payment</a><a href="index.html#faq">Help</a><a href="about.html">Our story</a><a href="terms.html">Terms &amp; privacy</a></div>' +
       '<div><h3>Contact</h3><a href="' + INSTAGRAM + '" target="_blank" rel="noopener">Instagram @detention_club67</a><a href="mailto:' + EMAIL + '">' + EMAIL + "</a></div></div>" +
-      '<div class="foot__base"><span>© ' + new Date().getFullYear() + " Detention Club, Bahrain</span><span>Delivery across Bahrain · Benefit or cash · <a href=\"admin.html\" style=\"display:inline;padding:0;text-decoration:underline\">Admin</a></span></div></div>";
+      '<div class="foot__base"><span>© ' + new Date().getFullYear() + " Detention Club, Bahrain</span><span>Delivery across Bahrain · BenefitPay · <a href=\"admin.html\" style=\"display:inline;padding:0;text-decoration:underline\">Admin</a></span></div></div>";
     el.addEventListener("click", function (e) { var a = e.target.closest("[data-cat]"); if (a && window.DCShop) { e.preventDefault(); window.DCShop.setCat(a.dataset.cat); } });
   }
 
@@ -204,7 +204,7 @@
       (feats.length ? '<ul style="margin:0;padding-left:1.1rem;color:var(--color-ink-2)">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") +
       '<dl class="specs">' + specs.map(function (s) { return "<dt>" + esc(s[0]) + "</dt><dd>" + esc(s[1]) + "</dd>"; }).join("") + "</dl>" +
       '<div class="pv__assure"><span><b>Delivery to your door</b> in ' + esc((store && store.delivery_days) || "1 to 2 days") + (fee != null ? ", from " + bd(fee) + " depending on your block" : ", fee depends on your block") + ".</span>" +
-      "<span><b>Pay by Benefit or cash.</b> Pay now with BenefitPay, or pay cash when your toys arrive.</span></div>" +
+      "<span><b>Pay with BenefitPay.</b> Upload the screenshot at checkout and it is confirmed in seconds.</span></div>" +
       '<section class="reviews" aria-label="Reviews"><h3>Reviews <button class="link" data-write>Write a review</button></h3><form id="rvForm" hidden style="display:grid;gap:10px"></form><div id="rvList"><div class="skel" style="aspect-ratio:auto;height:48px"></div></div></section>' +
       "</div></div>";
     pvEl._opt = function () { return sel; };
@@ -221,7 +221,7 @@
     var im = t.closest("[data-img]"); if (im) { pvEl.querySelector("#pvImg").src = im.dataset.img; pvEl.querySelectorAll("[data-img]").forEach(function (b) { b.setAttribute("aria-current", b === im); }); return; }
     var ob = t.closest("[data-opt]"); if (ob && !ob.disabled) return pvEl._setOpt(ob.dataset.opt);
     var qb = t.closest("[data-q]"); if (qb) return pvEl._setQ(pvEl._q() + +qb.dataset.q);
-    if (t.closest("[data-add]")) { if (addToCart(pvId, pvEl._q(), pvEl._opt())) { var b = t.closest("[data-add]"); b.innerHTML = ICON.check + " Added"; setTimeout(function () { b.innerHTML = ICON.bag + " Add to cart"; }, 1400); toast("Added to your cart"); } return; }
+    if (t.closest("[data-add]")) { if (addToCart(pvId, pvEl._q(), pvEl._opt())) { var b = t.closest("[data-add]"); b.innerHTML = ICON.bag + " Added · " + inCartCount(pvId) + " in cart"; setTimeout(function () { b.innerHTML = ICON.bag + " Add to cart"; }, 1400); toast("Added to your cart"); } return; }
     if (t.closest("[data-buy]")) { if (addToCart(pvId, pvEl._q(), pvEl._opt()) || cart[pvId]) location.href = "checkout.html"; return; }
     if (t.closest("[data-write]")) return reviewForm();
     var sbtn = t.closest("[data-star]"); if (sbtn) { pvEl.querySelector("#rvForm")._r = +sbtn.dataset.star; pvEl.querySelectorAll("[data-star]").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.star <= +sbtn.dataset.star); }); }
@@ -311,10 +311,49 @@
       (active === "shop" ? "" : '<a class="saleband__link" href="shop.html">Shop the sale</a>') + "</div>";
   }
 
+  /* ---------- bundle: one of every toy in stock, for the sum of their prices ---------- */
+  function bundleItems() {
+    return products().map(function (p) {
+      if (hasOpts(p)) { var o = p.variants.filter(function (x) { return maxQty(p, x.name) > 0; })[0]; return o ? { p: p, v: o.name } : null; }
+      return maxQty(p) > 0 ? { p: p, v: null } : null;
+    }).filter(Boolean);
+  }
+  function bundle(active) {
+    var items = bundleItems(), el = $("#bundle");
+    if (items.length < 2) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement("section"); el.id = "bundle"; el.className = "bundle"; el.setAttribute("aria-labelledby", "bundleTitle");
+      var after = $("#saleBand") || document.querySelector("main > section");
+      if (after) after.insertAdjacentElement("afterend", el); else return;
+    }
+    var price = items.reduce(function (a, x) { return a + x.p.price_fils; }, 0);
+    var was = items.reduce(function (a, x) { return a + (onSale(x.p) ? x.p.was_fils : x.p.price_fils); }, 0);
+    el.innerHTML = '<div class="wrap"><div class="bundle__card">' +
+      '<div class="bundle__top"><div><h2 id="bundleTitle">The everything bundle</h2>' +
+      '<p class="bundle__sub">One of every toy we have in stock: ' + items.length + ' toys in one go.</p></div>' +
+      '<div class="bundle__price"><span class="price">' + bd(price) + '</span>' + (was > price ? ' <s class="was">' + bd(was) + '</s><span class="save">You save ' + bd(was - price) + '</span>' : '') + '</div></div>' +
+      '<p class="bundle__lead">We have:</p><ul class="bundle__list">' + items.map(function (x, i) {
+        var opts = hasOpts(x.p) ? x.p.variants.filter(function (o) { return maxQty(x.p, o.name) > 0; }) : [];
+        return '<li><span class="bundle__name">' + esc(x.p.name) + '</span>' +
+          (opts.length > 1 ? '<label class="bundle__opt"><span class="vh">' + esc(x.p.variant_label || "Option") + ' for ' + esc(x.p.name) + '</span><select data-bi="' + i + '">' + opts.map(function (o) { return '<option' + (o.name === x.v ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join("") + '</select></label>'
+            : (x.v ? '<span class="bundle__v">' + esc(x.v) + '</span>' : '')) +
+          '<span class="bundle__each">' + bd(x.p.price_fils) + '</span></li>';
+      }).join("") + '</ul>' +
+      '<div class="bundle__foot"><p class="muted">Same price as buying each toy on its own. Pick a colour or size where you see a choice.</p>' +
+      '<button class="btn btn--accent btn--lg" type="button" id="bundleAdd">Add the bundle · ' + bd(price) + '</button></div></div></div>';
+    el.querySelectorAll("select[data-bi]").forEach(function (sel) { sel.addEventListener("change", function () { items[+sel.dataset.bi].v = sel.value; }); });
+    $("#bundleAdd").addEventListener("click", function () {
+      var added = 0; items.forEach(function (x) { if (addToCart(x.p.id, 1, x.v)) added++; });
+      track("bundle", items.length);
+      if (added === items.length) { toast("Bundle added: " + added + " toys"); openCart(); }
+      else if (added) { toast(added + " of " + items.length + " toys added. The rest are already at the most we can sell."); openCart(); }
+    });
+  }
+
   /* ---------- boot ---------- */
   function boot(active) {
     header(active); footer(); askUI(); track("view");
-    if (["home", "shop", "about"].indexOf(active) > -1) onStore(function () { saleBand(active); });
+    if (["home", "shop", "about"].indexOf(active) > -1) onStore(function () { saleBand(active); if (active !== "about") bundle(active); });
     var hash = function () { var m = /^#p-(\d+)$/.exec(location.hash); if (!m) return; if (byId(m[1])) openProduct(m[1]); else fresh.then(function () { openProduct(m[1]); }); };
     window.addEventListener("hashchange", hash);
     hash();

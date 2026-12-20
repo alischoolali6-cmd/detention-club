@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shop · Detention Club</title>
-<meta name="description" content="Shop squishies, fidgets and fun toys online. Delivery across Bahrain, priced by your block. Pay by Benefit or cash on delivery.">
+<meta name="description" content="Shop squishies, fidgets and fun toys online. Delivery across Bahrain, priced by your block. Pay with BenefitPay.">
 <meta name="theme-color" content="#efe6d8">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://ghxdhdmtaeeymzdcdinu.supabase.co" crossorigin>
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700..900&family=Hanken+Grotesk:wght@400..700&family=IBM+Plex+Mono:wght@500&display=swap"><link rel="stylesheet" href="site.css">
 </head>
 <body>
 <header id="bar"></header>
@@ -17,7 +17,7 @@
   <section class="intro">
     <div class="wrap">
       <h1>The shop</h1>
-      <p>National Day is over, so everything left is on sale. Tap a toy to see photos and details. Pay by Benefit or cash on delivery.</p>
+      <p>National Day is over, so everything left is on sale. Tap a toy to see photos and details. Pay with BenefitPay.</p>
     </div>
   </section>
 
@@ -71,7 +71,11 @@
       '<button class="card__img" data-view="' + p.id + '" aria-label="View ' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" width="400" height="500"' + (i < 4 ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">' + badge + "</button>" +
       '<div class="card__body"><button class="card__name" data-view="' + p.id + '">' + esc(p.name) + '</button><div class="card__meta">' + (p.reviews ? DC.stars(p.rating, p.reviews) : "") + (out ? "" : DC.stockText(p)) + (DC.hasOpts(p) ? '<span>· ' + p.variants.length + " " + String(p.variant_label || "option").toLowerCase() + "s</span>" : "") + "</div>" +
       '<div class="card__row"><span class="pricebox">' + DC.priceHtml(p) + "</span>" +
-      (out ? "" : '<button class="add' + (inCart ? " is-done" : "") + '" data-add="' + p.id + '" aria-label="Add ' + esc(p.name) + ' to cart">' + (inCart ? DC.ICON.check + " " + inCart + " in cart" : DC.ICON.plus + " Add") + "</button>") + "</div></div></article>";
+      (out ? "" : addBtn(p, inCart)) + "</div></div></article>";
+  }
+  // the add button always stays an add button: tap it again to add more; a small number shows how many are in the cart
+  function addBtn(p, n) {
+    return '<button class="add" data-add="' + p.id + '" data-n="' + n + '" aria-label="Add ' + esc(p.name) + ' to cart' + (n ? ", " + n + " in cart" : "") + '">' + DC.ICON.plus + (n ? '<span class="add__n" aria-hidden="true">' + n + "</span>" : "") + "</button>";
   }
   function drawGrid() {
     var list = filtered(), best = bestIds();
@@ -90,10 +94,10 @@
   function syncAdds() {
     var raw = DC.cart.raw;
     [].forEach.call(document.querySelectorAll("#grid [data-add]"), function (b) {
-      var n = DC.cart.inCart(b.dataset.add), on = n > 0;
-      if (b.classList.contains("is-done") === on && b.dataset.n == n) return;
-      b.dataset.n = n; b.classList.toggle("is-done", on);
-      b.innerHTML = on ? DC.ICON.check + " " + n + " in cart" : DC.ICON.plus + " Add";
+      var n = DC.cart.inCart(b.dataset.add), p = DC.byId(b.dataset.add);
+      if (b.dataset.n == n || !p) return;
+      b.dataset.n = n; b.setAttribute("aria-label", "Add " + p.name + " to cart" + (n ? ", " + n + " in cart" : ""));
+      b.innerHTML = DC.ICON.plus + (n ? '<span class="add__n" aria-hidden="true">' + n + "</span>" : "");
     });
   }
   DC.cart.onChange(function () { if (painted) syncAdds(); });
@@ -101,7 +105,7 @@
 
   document.addEventListener("click", function (e) {
     var v = e.target.closest("[data-view]"); if (v) { DC.openProduct(v.dataset.view); return; }
-    var a = e.target.closest("[data-add]"); if (a) { if (DC.cart.add(+a.dataset.add, 1)) DC.toast("Added to your cart"); return; }
+    var a = e.target.closest("[data-add]"); if (a) { var p = DC.byId(a.dataset.add); if (DC.cart.add(+a.dataset.add, 1)) DC.toast("Added " + (p ? p.name : "") + " · " + DC.cart.inCart(a.dataset.add) + " in your cart. Tap + to add more."); return; }
     var c = e.target.closest("#chips [data-cat]"); if (c) { cat = c.dataset.cat; history.replaceState(null, "", cat === "all" ? location.pathname : "#cat=" + cat); drawChips(); drawGrid(); }
   });
   var tq; $("q").addEventListener("input", function () { q = this.value.trim(); drawGrid(); clearTimeout(tq); tq = setTimeout(function () { if (q.length > 1) DC.track("search", null, q); }, 900); });

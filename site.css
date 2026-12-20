@@ -4,7 +4,6 @@
  * axes: light / display-condensed / warm · nav: N1b · footer: Ft4 dense colophon
  * Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V5
  */
-@import url("https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700..900&family=Hanken+Grotesk:wght@400..700&family=IBM+Plex+Mono:wght@500&display=swap");
 
 /* Two surfaces. :root = white cards and sheets. body = the mint page. */
 :root {
@@ -629,3 +628,32 @@ button, a, summary, label, .qty, .chip, .paypick__opt { touch-action: manipulati
 .faq-a p { padding-top: var(--space-md); color: var(--color-ink-soft); max-width: 62ch; }
 .faq-a__go { font-weight: 700; color: var(--color-accent-hover); white-space: nowrap; }
 .ask-btn { text-decoration: none; }
+
+/* Hallmark · component: bundle card · genre: editorial · theme: existing site tokens (beige + orange)
+ * states: default · hover · focus · active · disabled (btn) · select focus
+ */
+.bundle { padding: var(--space-lg) 0 0; }
+.bundle__card { background: var(--color-card); border: 1px solid var(--color-line); border-radius: var(--radius-xl); box-shadow: var(--shadow-lift); padding: var(--space-lg); display: grid; gap: var(--space-md); }
+.bundle__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-sm) var(--space-lg); }
+.bundle__top h2 { font-size: var(--text-2xl); overflow-wrap: anywhere; min-width: 0; }
+.bundle__sub { color: var(--color-ink-2); margin-top: var(--space-2xs); }
+.bundle__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px var(--space-sm); }
+.bundle__price .price { font-size: var(--text-xl); font-weight: 700; color: var(--color-ink); }
+.bundle__price .save { align-self: center; }
+.bundle__lead { font-weight: 600; }
+.bundle__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--space-xs) var(--space-lg); }
+.bundle__list li { display: flex; align-items: center; gap: var(--space-xs); padding: 10px 0; border-bottom: 1px solid var(--color-line); min-width: 0; }
+.bundle__name { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.bundle__v { font-size: var(--text-sm); color: var(--color-ink-2); }
+.bundle__each { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-ink-2); white-space: nowrap; }
+.bundle__opt select { font: inherit; font-size: 16px; min-height: 36px; padding: 0 8px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); background: var(--color-paper); color: var(--color-ink); max-width: 9.5rem; }
+.bundle__opt select:hover { border-color: var(--color-ink-3); }
+.bundle__opt select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.bundle__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.bundle__foot .muted { font-size: var(--text-sm); max-width: 42ch; }
+#bundleAdd { white-space: nowrap; }
+#bundleAdd:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+@media (max-width: 560px) { .bundle__card { padding: var(--space-md); border-radius: var(--radius-lg); } .bundle__foot .btn { width: 100%; } }
+/* add button: stays "+" so customers can keep adding; small count shows how many are already in the cart */
+.add { position: relative; }
+.add__n { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-on-accent); font: 700 12px/20px var(--font-body); text-align: center; box-shadow: 0 0 0 2px var(--color-card); }
