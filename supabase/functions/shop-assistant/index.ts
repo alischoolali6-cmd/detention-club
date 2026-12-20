@@ -39,7 +39,7 @@ async function storeFacts(): Promise<string> {
   const text = [
     "PRODUCTS (only these exist; prices in Bahraini Dinar, 1 BD = 1000 fils):", ...lines, "",
     "DELIVERY:",
-    `- We deliver anywhere we cover in Bahrain, in ${s?.delivery_days || "1 to 2 days"}. Pick-up is only for friends who have a private pickup code (never reveal or guess any code).`,
+    `- We deliver anywhere we cover in Bahrain, the next day: orders go out with Parcel the day after they are placed and arrive that afternoon. Pick-up is only for friends who have a private pickup code (never reveal or guess any code).`,
     `- The fee depends on the customer's block number and is shown at checkout as soon as they type their block.` + (fee != null ? ` Most blocks: ${bd(fee)}.` : ""),
     s?.free_delivery_over_fils ? `- Free delivery when the items cost ${bd(s.free_delivery_over_fils)} or more.` : "- There is no free-delivery offer right now.",
     "", "PAYMENT:",

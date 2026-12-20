@@ -203,7 +203,7 @@
       (p.description ? '<p class="pv__desc">' + esc(p.description) + "</p>" : "") +
       (feats.length ? '<ul style="margin:0;padding-left:1.1rem;color:var(--color-ink-2)">' + feats.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") +
       '<dl class="specs">' + specs.map(function (s) { return "<dt>" + esc(s[0]) + "</dt><dd>" + esc(s[1]) + "</dd>"; }).join("") + "</dl>" +
-      '<div class="pv__assure"><span><b>Delivery to your door</b> in ' + esc((store && store.delivery_days) || "1 to 2 days") + (fee != null ? ", from " + bd(fee) + " depending on your block" : ", fee depends on your block") + ".</span>" +
+      '<div class="pv__assure"><span><b>Delivery to your door</b> ' + "the next day" + (fee != null ? ", from " + bd(fee) + " depending on your block" : ", fee depends on your block") + ".</span>" +
       "<span><b>Pay with BenefitPay.</b> Upload the screenshot at checkout and it is confirmed in seconds.</span></div>" +
       '<section class="reviews" aria-label="Reviews"><h3>Reviews <button class="link" data-write>Write a review</button></h3><form id="rvForm" hidden style="display:grid;gap:10px"></form><div id="rvList"><div class="skel" style="aspect-ratio:auto;height:48px"></div></div></section>' +
       "</div></div>";
@@ -375,7 +375,7 @@
     hash();
   }
 
-  window.DC = { sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, minOrder: minOrder, onSale: onSale, saved: saved, salePct: salePct, priceHtml: priceHtml, toast: toast, track: track, vid: vid,
+  window.DC = { suggestions: suggestions, sb: sb, cfg: cfg, esc: esc, bd: bd, ICON: ICON, CATS: CATS, catName: catName, stars: stars, stockText: stockText, isBest: isBest, minOrder: minOrder, onSale: onSale, saved: saved, salePct: salePct, priceHtml: priceHtml, toast: toast, track: track, vid: vid,
     onStore: onStore, fresh: fresh, get store() { return store; }, products: products, byId: byId, maxQty: maxQty,
     hasOpts: hasOpts, cart: { inCart: inCartCount, add: addToCart, set: setQty, lines: lines, count: count, subtotal: subtotal, clear: clearCart, onChange: function (f) { cartFns.push(f); }, get raw() { return cart; } },
     openProduct: openProduct, openCart: openCart, closeSheet: closeSheet, boot: boot, INSTAGRAM: INSTAGRAM, EMAIL: EMAIL };

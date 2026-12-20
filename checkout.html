@@ -25,6 +25,7 @@
         <div class="sum" id="sumTotals"></div>
         <div class="savebox" id="saveBox" hidden></div>
         <a class="link" href="shop.html" id="editCart" style="font-size:var(--text-sm)">Add more toys</a>
+        <div id="sugBox"></div>
       </section>
 
       <section class="panel step" id="st2" hidden aria-labelledby="h2s">
@@ -79,7 +80,7 @@
           <ol class="paysteps" id="benefitSteps">
             <li>Press <b>Continue to payment</b>. We save your order and hold it for <b id="holdMin">30</b> minutes.</li>
             <li>Send the total to our IBAN in <b>BenefitPay</b> (transfer to IBAN). Paying more is fine, paying less isn't.</li>
-            <li>Open the <b>Transactions</b> tab in BenefitPay, tap the payment, screenshot that page and upload it here.</li>
+            <li>Open the <b>Transactions</b> tab in BenefitPay and tap the payment to open its details. Screenshot that page: it shows <b>From</b>, <b>To (our IBAN)</b>, the amount, date, time and Ref number. Upload it here.</li>
             <li>Our <b>AI reads the screenshot</b> and confirms your order in a few seconds.</li>
           </ol>
         </div>
@@ -102,12 +103,22 @@
         <h2 id="hPay">Payment</h2>
         <div id="paying" hidden style="display:grid;gap:var(--space-md)">
           <div class="hold"><span>Order <span class="mono" id="holdCode"></span> is held for you</span><b id="holdTimer">30:00</b></div>
+          <p class="muted" style="font-size:var(--text-sm)" id="holdAddr"></p>
           <p style="font-size:var(--text-md)">Send <b id="payAmt"></b> by BenefitPay to:</p>
           <div class="iban"><div><small id="accName">IBAN</small><code id="ibanTx"></code></div><button class="btn btn--ghost btn--sm" id="copyIban" type="button">Copy</button></div>
-          <p class="muted" style="font-size:var(--text-sm)">Then take the screenshot from the <b>Transactions</b> tab (not the screen that shows right after sending). It must show the amount, date, time and Ref number.</p>
+          <div class="shotguide">
+            <b>How to take the right screenshot</b>
+            <ol>
+              <li>Open <b>BenefitPay</b> and go to the <b>Transactions</b> tab.</li>
+              <li>Tap <b>this payment</b> to open its full details.</li>
+              <li>Screenshot that details page. It must show <b>From</b>, <b>To (our IBAN)</b>, the <b>amount</b>, the <b>date and time</b> and the <b>Ref number</b>.</li>
+            </ol>
+            <p>The screen that pops up right after you send is not enough, it does not show all of this.</p>
+          </div>
           <label class="drop" id="drop"><input id="shot" type="file" accept="image/png,image/jpeg,image/webp"><span id="dropText"><b>Upload your payment screenshot</b><br><span class="muted">Tap to choose, or drop it here</span></span><img id="shotImg" alt="Your screenshot" hidden></label>
           <div id="checkRes"></div>
           <button class="btn btn--accent btn--block" id="checkBtn" type="button" disabled>Check my payment</button>
+          <button class="btn btn--ghost btn--block" id="editBtn" type="button">Change block or address (only if you haven't paid)</button>
           <button class="btn btn--ghost btn--block" id="cancelBtn" type="button">Cancel order (only if you haven't paid)</button>
         </div>
       </section>
@@ -165,7 +176,7 @@
     n.className = "fee-note"; n.hidden = !!pickup;
     if (f === undefined) n.textContent = "Type your block number to see the delivery fee.";
     else if (f === null) { n.className += " is-bad"; n.textContent = "Sorry, we don't deliver to block " + block() + " yet. Message us on Instagram and we'll try to help."; }
-    else { n.className += " is-ok"; n.textContent = f === 0 ? "Free delivery to block " + block() + "." : "Delivery to block " + block() + ": " + bd(f) + " · arrives in " + (s.delivery_days || "1 to 2 days") + "."; }
+    else { n.className += " is-ok"; n.textContent = f === 0 ? "Free delivery to block " + block() + "." : "Delivery to block " + block() + ": " + bd(f) + " · arrives the next day."; }
   }
   function lineHtml(name, qty, price, img, free, was) {
     var sv = !free && was && was > price ? (was - price) * qty : 0;
@@ -194,7 +205,13 @@
     $("editCart").hidden = !!hold;
     if (step === 4) drawReview();
   }
-  function redraw() { drawFee(); drawSum(); }
+  function drawSug() { var b = $("sugBox"); b.innerHTML = hold ? "" : DC.suggestions(lines()); }
+  $("sugBox").addEventListener("click", function (e) {
+    var a = e.target.closest("[data-sug]"), o = e.target.closest("[data-open]");
+    if (a) { var p = DC.byId(a.dataset.sug); if (p && DC.hasOpts(p)) DC.openProduct(p.id); else if (DC.cart.add(+a.dataset.sug, 1)) DC.toast("Added " + (p ? p.name : "") + " to your order"); }
+    else if (o) DC.openProduct(o.dataset.open);
+  });
+  function redraw() { drawFee(); drawSum(); drawSug(); }
   $("fBlock").addEventListener("input", redraw);
   DC.onStore(function (s) {
     var cashOk = false;   // cash on delivery switched off: BenefitPay only
@@ -306,7 +323,7 @@
       p_flat: $("fFlat").value, p_note: $("fNote").value, p_items: lines().map(function (l) { return l.v ? { id: l.id, qty: l.qty, v: l.v } : { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null, p_email: $("fEmail").value.trim(), p_pickup: pickup }, payCash() ? { p_pay: "cash" } : {})).then(function (r) {
       busy = false; delete b.dataset.state; b.textContent = payLabel();
       if (r.error) { $("err").textContent = errText(r.error); return; }
-      var d = r.data, o = { pickup: !!d.pickup, code: d.code, token: d.claim_token, amount_fils: d.amount_fils, discount_fils: d.discount_fils || 0, delivery_fils: d.delivery_fils, promo: d.promo_code, items: d.items, hold_expires_at: d.hold_expires_at, name: $("fName").value.trim(), phone: phone() };
+      var d = r.data, o = { pickup: !!d.pickup, code: d.code, token: d.claim_token, amount_fils: d.amount_fils, discount_fils: d.discount_fils || 0, delivery_fils: d.delivery_fils, block: block(), promo: d.promo_code, items: d.items, hold_expires_at: d.hold_expires_at, name: $("fName").value.trim(), phone: phone() };
       if (d.free) { DC.cart.clear(); return done(o); }
       if (d.pay_method === "cash") { o.cash = true; DC.cart.clear(); return done(o); }
       try { localStorage.setItem(HOLD, JSON.stringify(o)); } catch (e) {}
@@ -318,6 +335,7 @@
   function lock(on) { $("stepsWrap").hidden = on; $("stepper").hidden = on; }
   function enterPaying(o) {
     hold = o; lock(true); $("pPay").hidden = false; $("paying").hidden = false;
+    $("holdAddr").textContent = o.pickup ? "Pickup" : "Delivery: " + (o.block ? "block " + o.block + " · " : "") + (o.delivery_fils ? bd(o.delivery_fils) : "free");
     $("holdCode").textContent = o.code; $("payAmt").textContent = bd(o.amount_fils);
     var s = DC.store || {}; $("ibanTx").textContent = String(s.iban || "").replace(/(.{4})/g, "$1 ").trim(); $("accName").textContent = s.account_name ? "IBAN · " + s.account_name : "IBAN";
     drawSum(); tick(); clearInterval(timer); timer = setInterval(tick, 1000);
@@ -384,6 +402,18 @@
       if (r.error || !d) { $("checkRes").innerHTML = '<div class="result result--bad">Couldn\'t cancel. Check your internet and try again.</div>'; return; }
       if (!d.ok) { $("checkRes").innerHTML = '<div class="result result--bad">' + esc(d.message) + "</div>"; return; }
       leavePaying(""); DC.toast("Order cancelled");
+    });
+  });
+
+  // wrong block or address: drop the held (unpaid) order and go back to the details step, so the new block and fee are used
+  $("editBtn").addEventListener("click", function () {
+    if (!hold || busy) return;
+    if (!confirm("Change your block or address?\n\nOnly do this if you have NOT sent the money yet. Your cart stays as it is.")) return;
+    var b = this; b.disabled = true;
+    DC.sb.rpc("po_cancel_order", { p_code: hold.code, p_token: hold.token }).then(function (r) {
+      b.disabled = false; var d = r.data;
+      if (r.error || !d || !d.ok) { $("checkRes").innerHTML = '<div class="result result--bad">' + esc((d && d.message) || "Couldn't change it. Check your internet and try again.") + "</div>"; return; }
+      leavePaying(""); setStep(2); $("fBlock").focus({ preventScroll: true });
     });
   });
 

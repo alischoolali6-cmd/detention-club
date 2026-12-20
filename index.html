@@ -18,7 +18,7 @@
     <div class="wrap hero__grid">
       <div class="hero__text">
         <h1>Squeeze it. <span>Spin it.</span> Love it.</h1>
-        <p class="hero__lede">Squishies, fidgets and party toys from Detention Club, a small shop run by a student in Bahrain. Delivered to your door in 1 to 2 days.</p>
+        <p class="hero__lede">Squishies, fidgets and party toys from Detention Club, a small shop run by a student in Bahrain. Order today, delivered to your door the next day.</p>
         <div class="hero__cta"><a class="btn btn--accent btn--lg" href="shop.html">Shop all toys</a><a class="btn btn--ghost btn--lg" href="track.html">Track an order</a></div>
       </div>
       <nav class="bubbles" id="bubbles" aria-label="Shop by type"></nav>
@@ -37,7 +37,7 @@
     <div class="wrap">
       <div class="head"><div><h2>How it works</h2></div></div>
       <div class="infos">
-        <div class="info"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span><h3>Delivered to your door</h3><p id="howDays">Type your block at checkout to see the delivery fee. We deliver in 1 to 2 days.</p></div>
+        <div class="info"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span><h3>Delivered to your door</h3><p id="howDays">Type your block at checkout to see the delivery fee. We deliver the next day.</p></div>
         <div class="info"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><h3>Pay with BenefitPay</h3><p>Pay with BenefitPay and upload the screenshot. Your payment is confirmed in seconds.</p></div>
         <div class="info"><span class="info__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h3>Track your order</h3><p>Use your order code on the <a href="track.html">tracking page</a> to see where your toys are.</p></div>
       </div>
@@ -89,8 +89,8 @@
     }).join("");
   }
   function drawFacts(s) {
-    var days = s.delivery_days || "1 to 2 days";
-    $("howDays").textContent = "Type your block at checkout to see the delivery fee" + (s.delivery_default_fils != null ? " (most blocks " + bd(s.delivery_default_fils) + ")" : "") + ". We deliver in " + days + ".";
+    var days = "the next day";   // Parcel picks up the day after you order, at 12 noon, and delivers the same afternoon
+    $("howDays").textContent = "Type your block at checkout to see the delivery fee" + (s.delivery_default_fils != null ? " (most blocks " + bd(s.delivery_default_fils) + ")" : "") + ". We deliver " + days + ".";
     var rv = s.recent_reviews || [];
     $("reviews").hidden = rv.length < 1;
     $("quotes").innerHTML = rv.slice(0, 3).map(function (r) {
@@ -103,7 +103,7 @@
     { q: ["What is Detention Club?", "ما هو ديتنشن كلوب؟"], a: ["Detention Club is a small toy shop in Bahrain, run by a student. We sell fun, cheap toys like squishies, trend glasses and phone cups.", "ديتنشن كلوب متجر ألعاب صغير في البحرين، يديره طالب. نبيع ألعابًا ممتعة وبأسعار رخيصة مثل السكويشي والنظارات العصرية وأكواب الهاتف."] },
     { q: ["Who is the owner?", "من هو صاحب المتجر؟"], a: ["The shop is run by a student. It started as a Year 10 Business Studies project, then a charity stall, then a stall at Bahrain National Day.", "يدير المتجر طالب. بدأ كمشروع في مادة إدارة الأعمال للصف العاشر، ثم تحوّل إلى كشك خيري، ثم كشك في اليوم الوطني للبحرين."] },
     { q: ["What is the best squishy?", "ما أفضل سكويشي؟"], a: ["It depends on what you like! Our best sellers are the Watermelon Squishy (0.500 BD), the Carrot Squishy (1.200 BD) and the Peanut Squishy (1.300 BD). Tap Shop to see them all.", "يعتمد على ذوقك! الأكثر مبيعًا عندنا: سكويشي البطيخ (0.500 د.ب)، وسكويشي الجزر (1.200 د.ب)، وسكويشي الفول السوداني (1.300 د.ب). افتح المتجر لترى الكل."], link: ["shop.html", "Shop", "المتجر"] },
-    { q: ["How does delivery work?", "كيف يعمل التوصيل؟"], a: ["We deliver to your door in 1 to 2 days. The delivery fee depends on your block. You will see the exact fee at checkout.", "نوصّل لباب بيتك خلال يوم إلى يومين. تعتمد رسوم التوصيل على مجمّعك، وسترى الرسوم بالتحديد عند إتمام الطلب."] },
+    { q: ["How does delivery work?", "كيف يعمل التوصيل؟"], a: ["Order today and we deliver to your door the next day. The delivery fee depends on your block. You will see the exact fee at checkout.", "اطلب اليوم ونوصّل لباب بيتك في اليوم التالي. تعتمد رسوم التوصيل على مجمّعك، وسترى الرسوم بالتحديد عند إتمام الطلب."] },
     { q: ["How can I pay?", "كيف أدفع؟"], a: ["We take BenefitPay only. Send the total to our IBAN and upload the screenshot at checkout.", "نقبل الدفع عبر بنفت باي فقط. حوّل المبلغ إلى الآيبان وارفع صورة التحويل عند الدفع."] },
     { q: ["Is there a minimum order?", "هل يوجد حد أدنى للطلب؟"], a: ["Yes. The minimum order is 2.000 BD.", "نعم. الحد الأدنى للطلب هو 2.000 د.ب."] },
     { q: ["How do I track my order?", "كيف أتتبع طلبي؟"], a: ["Open the Track Order page and type your order code. It looks like DC-XXXXXX.", "افتح صفحة تتبع الطلب وأدخل رمز طلبك. يكون بهذا الشكل: DC-XXXXXX."], link: ["track.html", "Track Order", "تتبع الطلب"] },
