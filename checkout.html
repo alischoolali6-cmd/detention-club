@@ -78,6 +78,7 @@
           </fieldset>
           <p class="paycash" id="cashNote" hidden>We save your order now and you pay <b>in cash</b> when we deliver. Please have the exact amount ready.</p>
           <ol class="paysteps" id="benefitSteps">
+            <li><b>Please check your order first: orders cannot be cancelled.</b></li>
             <li>Press <b>Continue to payment</b>. We save your order and hold it for <b id="holdMin">30</b> minutes.</li>
             <li>Send the total to our IBAN in <b>BenefitPay</b> (transfer to IBAN). Paying more is fine, paying less isn't.</li>
             <li>Open the <b>Transactions</b> tab in BenefitPay and tap the payment to open its details. Screenshot that page: it shows <b>From</b>, <b>To (our IBAN)</b>, the amount, date, time and Ref number. Upload it here.</li>
@@ -92,6 +93,7 @@
         <div id="revLines"></div>
         <div class="sum" id="revTotals"></div>
         <div class="savebox" id="revSave" hidden></div>
+        <label class="agree"><input type="checkbox" id="agree"> <span>I have read and agree to the <a class="link" href="terms.html#terms" target="_blank" rel="noopener">Terms of Sale</a> and the <a class="link" href="terms.html#privacy" target="_blank" rel="noopener">Privacy Policy</a>, and I understand orders cannot be cancelled.</span></label>
         <button class="btn btn--accent btn--block" id="startPay" type="button">Place order</button>
       </section>
 
@@ -119,8 +121,7 @@
           <div id="checkRes"></div>
           <button class="btn btn--accent btn--block" id="checkBtn" type="button" disabled>Check my payment</button>
           <button class="btn btn--ghost btn--block" id="editBtn" type="button">Change block or address</button>
-          <button class="btn btn--ghost btn--block" id="cancelBtn" type="button">Cancel order</button>
-          <p class="muted pay__note">Only change or cancel if you have not sent the money yet.</p>
+          <p class="muted pay__note">Orders cannot be cancelled. Only change your block or address if you have not sent the money yet.</p>
         </div>
       </section>
     </div>
@@ -319,6 +320,7 @@
   }); });
   $("startPay").addEventListener("click", function () {
     if (busy || !valid()) return;
+    if (!$("agree").checked) { $("err").textContent = "Please tick the box to agree to the Terms of Sale and Privacy Policy before you pay."; $("agree").focus(); return; }
     busy = true; var b = this; b.dataset.state = "loading"; b.innerHTML = '<span class="spin"></span> Saving your order…';
     DC.sb.rpc("po_place_order", Object.assign({ p_name: $("fName").value.trim(), p_phone: phone(), p_area: $("fArea").value, p_block: block(), p_road: $("fRoad").value, p_house: $("fHouse").value,
       p_flat: $("fFlat").value, p_note: $("fNote").value, p_items: lines().map(function (l) { return l.v ? { id: l.id, qty: l.qty, v: l.v } : { id: l.id, qty: l.qty }; }), p_promo: promo ? promo.code : null, p_email: $("fEmail").value.trim(), p_pickup: pickup }, payCash() ? { p_pay: "cash" } : {})).then(function (r) {
@@ -394,7 +396,7 @@
     }, function () { end(); $("checkRes").innerHTML = '<div class="result result--bad">We couldn\'t reach the payment checker. Check your internet and try again.</div>'; $("checkBtn").disabled = false; });
   });
 
-  $("cancelBtn").addEventListener("click", function () {
+  if ($("cancelBtn")) $("cancelBtn").addEventListener("click", function () {
     if (!hold || busy) return;
     if (!confirm("Cancel order " + hold.code + "?\n\nOnly cancel if you have NOT sent the money. Your cart stays as it is.")) return;
     var b = this; b.disabled = true;

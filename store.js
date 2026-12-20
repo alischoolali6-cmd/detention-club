@@ -113,7 +113,7 @@
   function salePct(p) { return onSale(p) ? Math.round((1 - p.price_fils / p.was_fils) * 100) : 0; }
   function saved(p, qty) { return onSale(p) ? (p.was_fils - p.price_fils) * (qty || 1) : 0; }
   function priceHtml(p) { return '<span class="price">' + bd(p.price_fils) + "</span>" + (onSale(p) ? ' <s class="was">' + bd(p.was_fils) + "</s>" : ""); }
-  function minOrder() { return (store && store.min_order_fils) || 2000; }
+  function minOrder() { return (store && store.min_order_fils) || 1000; }   // minimum order 1.000 BD
   function count() { return Object.keys(cart).reduce(function (a, k) { return a + cart[k]; }, 0); }
   function subtotal() { return lines().reduce(function (a, l) { return a + l.p.price_fils * l.qty; }, 0); }
   function clearCart() { cart = {}; saveCart(); }

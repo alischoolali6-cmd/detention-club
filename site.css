@@ -689,3 +689,7 @@ button, a, summary, label, .qty, .chip, .paypick__opt { touch-action: manipulati
 .paying .drop { padding: var(--space-lg) var(--space-md); }
 .paying .drop img { max-width: 100%; height: auto; }
 .pay__note { font-size: var(--text-xs); text-align: center; margin-top: calc(var(--space-sm) * -1); }
+/* checkout: agree to terms before paying */
+.agree { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--space-sm); align-items: start; font-size: var(--text-sm); line-height: 1.45; cursor: pointer; }
+.agree input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--color-accent); }
+.agree input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
