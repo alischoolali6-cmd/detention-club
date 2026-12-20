@@ -267,11 +267,24 @@
         if (e.target.closest("[data-close]")) return closeSheet();
         var b = e.target.closest("[data-cq]"); if (b) return setQty(b.dataset.id, (cart[b.dataset.id] || 0) + +b.dataset.cq);
         var r = e.target.closest("[data-rm]"); if (r) return setQty(r.dataset.rm, 0);
+        var sg = e.target.closest("[data-sug]"); if (sg) { var sp = byId(sg.dataset.sug); if (sp && hasOpts(sp)) { closeSheet(); setTimeout(function () { openProduct(sp.id); }, 60); } else if (addToCart(+sg.dataset.sug, 1)) toast("Added " + (sp ? sp.name : "") + " to your cart"); return; }
         var o = e.target.closest("[data-open]"); if (o) { var id = o.dataset.open; closeSheet(); setTimeout(function () { openProduct(id); }, 60); }
       });
       cartFns.push(function () { if (cartEl.classList.contains("is-open")) drawCart(); });
     }
     drawCart(); showSheet(cartEl); track("cart");
+  }
+  // "You might also like": in-stock toys not in the cart yet, best sellers first, biggest sale next
+  function suggestions(ls) {
+    var inCart = {}; ls.forEach(function (l) { inCart[l.id] = 1; });
+    var ps = products().filter(function (p) { return !inCart[p.id] && (hasOpts(p) ? p.variants.some(function (o) { return maxQty(p, o.name) > 0; }) : maxQty(p) > 0); })
+      .sort(function (a, b) { return (isBest(b) - isBest(a)) || (salePct(b) - salePct(a)); }).slice(0, 3);
+    if (!ps.length) return "";
+    return '<section class="sugg" aria-label="You might also like"><h3 class="sugg__h">You might also like</h3><div class="sugg__list">' + ps.map(function (p) {
+      return '<div class="sugg__item"><button class="sugg__img" data-open="' + p.id + '" aria-label="View ' + esc(p.name) + '"><img src="' + esc(p.image) + '" alt="" loading="lazy" width="64" height="64"></button>' +
+        '<div class="sugg__txt"><span class="sugg__name">' + esc(p.name) + '</span><span class="sugg__price">' + bd(p.price_fils) + (onSale(p) ? ' <s class="was">' + bd(p.was_fils) + "</s>" : "") + "</span></div>" +
+        '<button class="add" data-sug="' + p.id + '" aria-label="' + (hasOpts(p) ? "Choose a " + esc(String(p.variant_label || "option").toLowerCase()) + " for " : "Add ") + esc(p.name) + '">' + ICON.plus + "</button></div>";
+    }).join("") + "</div></section>";
   }
   function drawCart() {
     var ls = lines(), sub = subtotal(), s = store || {}, free = s.free_delivery_over_fils;
@@ -281,8 +294,8 @@
         return '<div class="line"><button class="card__img" style="width:64px;height:64px;border-radius:var(--radius-sm)" data-open="' + l.id + '" aria-label="View ' + esc(l.p.name) + '"><img src="' + esc(l.p.image) + '" alt="" style="padding:4px"></button>' +
           '<div><div class="line__name">' + esc(l.p.name) + '</div><div class="line__sub"><div class="qty qty--sm"><button data-cq="-1" data-id="' + esc(l.key) + '" aria-label="Less"' + (l.qty <= 1 ? " disabled" : "") + '>−</button><output>' + l.qty + '</output><button data-cq="1" data-id="' + esc(l.key) + '" aria-label="More"' + (l.qty >= max ? " disabled" : "") + ">+</button></div>" +
           '<button class="line__rm" data-rm="' + esc(l.key) + '">Remove</button></div></div><span class="price">' + bd(l.p.price_fils * l.qty) + "</span></div>";
-      }).join("") + "</div>" : '<div class="empty" style="margin:24px">Your cart is empty.<br><button class="link" data-close style="margin-top:8px">Keep shopping</button></div>') + "</div>" +
-      (ls.length ? '<div class="sheet__foot"><div class="sum"><div><span>Items</span><span>' + bd(sub) + "</span></div>" + (ls.reduce(function (a, l) { return a + saved(l.p, l.qty); }, 0) ? '<div class="sum__save"><span>You save with the sale</span><span>' + bd(ls.reduce(function (a, l) { return a + saved(l.p, l.qty); }, 0)) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (free && sub >= free ? "Free" : "By your block, at checkout") + "</span></div></div>" +
+      }).join("") + "</div>" : '<div class="empty" style="margin:24px">Your cart is empty.<br><button class="link" data-close style="margin-top:8px">Keep shopping</button></div>') + suggestions(ls) + "</div>" +
+      (ls.length ? '<div class="sheet__foot"><div class="sum"><div><span>Items</span><span>' + bd(sub) + "</span></div>" + (ls.reduce(function (a, l) { return a + saved(l.p, l.qty); }, 0) ? '<div class="sum__save"><span>You save with the Bahrain National Day sale</span><span>' + bd(ls.reduce(function (a, l) { return a + saved(l.p, l.qty); }, 0)) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (free && sub >= free ? "Free" : "By your block, at checkout") + "</span></div></div>" +
         (free && sub < free ? '<p class="muted" style="font-size:var(--text-sm)">Add ' + bd(free - sub) + " more for free delivery.</p>" : "") +
         (sub < minOrder() ? '<p class="min-note">Minimum order is ' + bd(minOrder()) + '. Add ' + bd(minOrder() - sub) + ' more to check out.</p><button class="btn btn--accent btn--block" disabled>Checkout · ' + bd(sub) + '</button>' : '<a class="btn btn--accent btn--block" href="checkout.html">Checkout · ' + bd(sub) + '</a>') + '<button class="btn btn--ghost btn--block" data-close>Keep shopping</button></div>' : "");
   }
@@ -338,7 +351,10 @@
           (opts.length > 1 ? '<label class="bundle__opt"><span class="vh">' + esc(x.p.variant_label || "Option") + ' for ' + esc(x.p.name) + '</span><select data-bi="' + i + '">' + opts.map(function (o) { return '<option' + (o.name === x.v ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join("") + '</select></label>'
             : (x.v ? '<span class="bundle__v">' + esc(x.v) + '</span>' : '')) +
           '<span class="bundle__each">' + bd(x.p.price_fils) + '</span></li>';
-      }).join("") + '</ul>' +
+      }).join("") + '</ul>' + (function () {
+        var gone = products().filter(function (p) { return !items.some(function (x) { return x.p.id === p.id; }); });
+        return gone.length ? '<p class="bundle__gone"><b>Sold out, so not in the bundle:</b> ' + gone.map(function (p) { return '<span>' + esc(p.name) + '</span>'; }).join(", ") + '. The price above already leaves them out.</p>' : "";
+      })() +
       '<div class="bundle__foot"><p class="muted">Same price as buying each toy on its own. Pick a colour or size where you see a choice.</p>' +
       '<button class="btn btn--accent btn--lg" type="button" id="bundleAdd">Add the bundle · ' + bd(price) + '</button></div></div></div>';
     el.querySelectorAll("select[data-bi]").forEach(function (sel) { sel.addEventListener("change", function () { items[+sel.dataset.bi].v = sel.value; }); });

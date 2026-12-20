@@ -50,7 +50,7 @@ const addr = (o: any) => [o.flat && "Flat " + o.flat, o.house && "House " + o.ho
 const cashDue = (o: any) => o.pay_method === "cash" && !o.paid;
 function totals(o: any) {
   let t = `Items: ${bd(o.subtotal_fils)}\n`;
-  if (savedTotal(o)) t += `You saved with the National Day sale: ${bd(savedTotal(o))}\n`;
+  if (savedTotal(o)) t += `You saved with the Bahrain National Day sale: ${bd(savedTotal(o))}\n`;
   if (o.discount_fils) t += `Discount: -${bd(o.discount_fils)}\n`;
   t += o.pickup ? "Pickup: no delivery fee\n" : `Delivery: ${o.delivery_fils ? bd(o.delivery_fils) : "Free"}\n`;
   return t + `Total: ${bd(o.amount_fils)} (${o.pay_method === "cash" ? "cash" : "paid by BenefitPay"})`;

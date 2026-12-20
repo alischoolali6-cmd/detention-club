@@ -190,7 +190,7 @@
       "<div><span>" + (pickup && !hold ? "Pickup" : "Delivery") + "</span><span>" + (f === undefined ? "Enter your block (step 2)" : f === null ? "Not available" : f === 0 ? "Free" : bd(f)) + "</span></div>" +
       '<div class="sum__total"><span>Total</span><span>' + bd(hold ? hold.amount_fils : total()) + "</span></div>" : "";
     $("sumTotals").innerHTML = totals; $("revTotals").innerHTML = totals;
-    ["saveBox", "revSave"].forEach(function (id) { var e = $(id); e.hidden = !saved; e.innerHTML = saved ? "<span>You saved with the National Day sale</span><b>" + bd(saved) + "</b>" : ""; });
+    ["saveBox", "revSave"].forEach(function (id) { var e = $(id); e.hidden = !saved; e.innerHTML = saved ? "<span>You saved with the Bahrain National Day sale</span><b>" + bd(saved) + "</b>" : ""; });
     $("editCart").hidden = !!hold;
     if (step === 4) drawReview();
   }
@@ -396,7 +396,7 @@
     $("doneLines").innerHTML = (o.items || []).map(function (l) { var p = DC.byId(l.id) || {}; return lineHtml(l.name + (l.free ? " (gift)" : ""), l.qty, l.price_fils, p.image, l.free, p.was_fils); }).join("");
     var savedAll = (o.items || []).reduce(function (a, l) { var w = wasOf(l.id); return a + (!l.free && w > l.price_fils ? (w - l.price_fils) * l.qty : 0); }, 0);
     var giftv = (o.items || []).filter(function (l) { return l.free; }).reduce(function (a, l) { return a + l.price_fils * l.qty; }, 0), off = Math.max(0, (o.discount_fils || 0) - giftv);
-    $("doneTotals").innerHTML = (savedAll ? '<div class="sum__save"><span>You saved with the sale</span><span>' + bd(savedAll) + "</span></div>" : "") + (off ? '<div class="sum__save"><span>Promo</span><span>−' + bd(off) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" +
+    $("doneTotals").innerHTML = (savedAll ? '<div class="sum__save"><span>You saved with the Bahrain National Day sale</span><span>' + bd(savedAll) + "</span></div>" : "") + (off ? '<div class="sum__save"><span>Promo</span><span>−' + bd(off) + "</span></div>" : "") + "<div><span>Delivery</span><span>" + (o.delivery_fils ? bd(o.delivery_fils) : "Free") + "</span></div>" +
       '<div class="sum__total"><span>' + (o.cash ? "Pay in cash" : "Paid") + "</span><span>" + bd(o.amount_fils) + "</span></div>";
     $("doneBadge").textContent = o.cash ? "Order placed · cash on delivery" : "Payment confirmed";
     $("doneMsg").textContent = (o.cash ? "Please have " + bd(o.amount_fils) + " in cash ready when we arrive. " : "") + (o.pickup ? "We'll message you when your order is ready to collect. We've also sent the details to your email." : ((DC.store || {}).delivery_text || "We'll message you before we deliver."));

@@ -657,3 +657,19 @@ button, a, summary, label, .qty, .chip, .paypick__opt { touch-action: manipulati
 /* add button: stays "+" so customers can keep adding; small count shows how many are already in the cart */
 .add { position: relative; }
 .add__n { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-on-accent); font: 700 12px/20px var(--font-body); text-align: center; box-shadow: 0 0 0 2px var(--color-card); }
+/* cart suggestions */
+.sugg { margin: var(--space-md) var(--space-lg) var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--color-line); }
+.sugg__h { font-family: var(--font-body); text-transform: none; font-size: var(--text-md); font-weight: 700; margin-bottom: var(--space-xs); }
+.sugg__list { display: grid; gap: var(--space-xs); }
+.sugg__item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); padding: 6px 0; }
+.sugg__img { width: 56px; height: 56px; padding: 4px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-card); cursor: pointer; }
+.sugg__img img { width: 100%; height: 100%; object-fit: contain; }
+.sugg__img:hover { border-color: var(--color-line-strong); }
+.sugg__img:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sugg__txt { display: grid; gap: 2px; min-width: 0; }
+.sugg__name { font-weight: 600; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.sugg__price { font-size: var(--text-sm); color: var(--color-ink-2); }
+.sugg__price .was { font-size: var(--text-xs); }
+.sugg .add { grid-column: auto; grid-row: auto; align-self: center; }
+.sum__save span:last-child, .savebox b { white-space: nowrap; }
+.bundle__gone { font-size: var(--text-sm); color: var(--color-ink-2); } .bundle__gone span { text-decoration: line-through; text-decoration-color: var(--color-ink-3); }
