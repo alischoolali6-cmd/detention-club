@@ -101,7 +101,7 @@
 
       <section class="panel" id="pPay" hidden aria-labelledby="hPay">
         <h2 id="hPay">Payment</h2>
-        <div id="paying" hidden style="display:grid;gap:var(--space-md)">
+        <div id="paying" class="paying" hidden>
           <div class="hold"><span>Order <span class="mono" id="holdCode"></span> is held for you</span><b id="holdTimer">30:00</b></div>
           <p class="muted" style="font-size:var(--text-sm)" id="holdAddr"></p>
           <p style="font-size:var(--text-md)">Send <b id="payAmt"></b> by BenefitPay to:</p>
@@ -118,8 +118,9 @@
           <label class="drop" id="drop"><input id="shot" type="file" accept="image/png,image/jpeg,image/webp"><span id="dropText"><b>Upload your payment screenshot</b><br><span class="muted">Tap to choose, or drop it here</span></span><img id="shotImg" alt="Your screenshot" hidden></label>
           <div id="checkRes"></div>
           <button class="btn btn--accent btn--block" id="checkBtn" type="button" disabled>Check my payment</button>
-          <button class="btn btn--ghost btn--block" id="editBtn" type="button">Change block or address (only if you haven't paid)</button>
-          <button class="btn btn--ghost btn--block" id="cancelBtn" type="button">Cancel order (only if you haven't paid)</button>
+          <button class="btn btn--ghost btn--block" id="editBtn" type="button">Change block or address</button>
+          <button class="btn btn--ghost btn--block" id="cancelBtn" type="button">Cancel order</button>
+          <p class="muted pay__note">Only change or cancel if you have not sent the money yet.</p>
         </div>
       </section>
     </div>
