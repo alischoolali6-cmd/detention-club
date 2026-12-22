@@ -167,9 +167,11 @@
     var s = DC.store, b = block(); if (!s || b == null) return undefined;
     var bl = (s.blocks || {})[String(b)];
     if (bl === -1) return null;
+    var base = bl != null ? bl : s.delivery_default_fils == null ? null : s.delivery_default_fils;
+    if (base == null) return null;
+    if (promo && promo.free_delivery) return 0;   // promo code gives free delivery
     if (s.free_delivery_over_fils && goods() - cashOff() >= s.free_delivery_over_fils) return 0;
-    if (bl != null) return bl;
-    return s.delivery_default_fils == null ? null : s.delivery_default_fils;
+    return base;
   }
   function total() { var f = fee(); return goods() - cashOff() + (f > 0 ? f : 0); }
 
@@ -178,7 +180,7 @@
     n.className = "fee-note"; n.hidden = !!pickup;
     if (f === undefined) n.textContent = "Type your block number to see the delivery fee.";
     else if (f === null) { n.className += " is-bad"; n.textContent = "Sorry, we don't deliver to block " + block() + " yet. Message us on Instagram and we'll try to help."; }
-    else { n.className += " is-ok"; n.textContent = f === 0 ? "Free delivery to block " + block() + "." : "Delivery to block " + block() + ": " + bd(f) + " · arrives the next day."; }
+    else { n.className += " is-ok"; n.textContent = f === 0 ? "Free delivery to block " + block() + (promo && promo.free_delivery ? " with your promo code" : "") + "." : "Delivery to block " + block() + ": " + bd(f) + " · arrives the next day."; }
   }
   function lineHtml(name, qty, price, img, free, was) {
     var sv = !free && was && was > price ? (was - price) * qty : 0;
@@ -232,7 +234,7 @@
     DC.sb.rpc("po_check_promo", { p_code: code, p_items: lines().map(function (l) { return l.v ? { id: l.id, qty: l.qty, v: l.v } : { id: l.id, qty: l.qty }; }), p_type: "customer", p_phone: phone() || null }).then(function (r) {
       $("promoBtn").disabled = false; var d = r.data;
       if (r.error || !d || !d.ok) { promo = null; if (!quiet) $("promoErr").textContent = (d && d.message) || "This code does not work."; showPromo(); redraw(); return; }
-      promo = { code: code, label: d.label, discount_fils: d.discount_fils || 0, gifts: d.gifts || [], note: d.note, letter: d.letter };
+      promo = { code: code, label: d.label, discount_fils: d.discount_fils || 0, free_delivery: !!d.free_delivery, gifts: d.gifts || [], note: d.note, letter: d.letter };
       showPromo(); redraw(); if (!quiet) DC.toast("Promo code applied");
     });
   }
