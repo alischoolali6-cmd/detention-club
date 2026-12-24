@@ -228,12 +228,12 @@
     return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago";
   }
   function drawCarts(d) {
-    var list = openCarts(d), now = list.filter(function (v) { return Date.now() - new Date(v.last) < 864e5; }).length;
-    $("cartSum").textContent = list.length + (list.length === 1 ? " person" : " people") + " · " + now + " in the last 24 h";
-    $("carts").innerHTML = list.length ? '<table class="tbl"><thead><tr><th>Toys added</th><th>Got to checkout</th><th>Phone or computer</th><th class="r">Last seen</th></tr></thead><tbody>' + list.slice(0, 40).map(function (v) {
+    var list = openCarts(90);   // always every open cart (last 90 days), not just the chosen range
+    $("cartSum").textContent = list.length + (list.length === 1 ? " person" : " people");
+    $("carts").innerHTML = list.length ? '<table class="tbl"><thead><tr><th>Toys added</th><th>Got to checkout</th><th>Phone or computer</th><th class="r">Last seen</th></tr></thead><tbody>' + list.slice(0, 200).map(function (v) {
       return "<tr><td>" + esc(Object.keys(v.adds).map(function (id) { return pname(id) + (v.adds[id] > 1 ? " ×" + v.adds[id] : ""); }).join(", ") || "Toys") + "</td><td>" + (v.checkout ? "Yes" : "No") + "</td><td>" + (v.device === "mobile" ? "Phone" : v.device === "desktop" ? "Computer" : "–") +
         '</td><td class="r" title="' + esc(when(v.last)) + '">' + esc(agoText(v.last)) + "</td></tr>";
-    }).join("") + "</tbody></table>" : '<p class="muted" style="margin:0">Nobody has left toys in their cart in this period.</p>';
+    }).join("") + "</tbody></table>" : '<p class="muted" style="margin:0">Nobody has left toys in their cart.</p>';
   }
 
   /* ---------- orders ---------- */
