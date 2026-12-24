@@ -54,10 +54,10 @@
   document.addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
   function setRange(d) {
     range = d;
-    document.querySelectorAll("#range button, #range2 button").forEach(function (b) { b.setAttribute("aria-pressed", String(+b.dataset.d === d)); });
+    document.querySelectorAll("#range button, #range2 button, #range3 button").forEach(function (b) { b.setAttribute("aria-pressed", String(+b.dataset.d === d)); });
     draw();
   }
-  ["range", "range2"].forEach(function (id) { $(id).addEventListener("click", function (e) { var b = e.target.closest("[data-d]"); if (b) setRange(+b.dataset.d); }); });
+  ["range", "range2", "range3"].forEach(function (id) { $(id).addEventListener("click", function (e) { var b = e.target.closest("[data-d]"); if (b) setRange(+b.dataset.d); }); });
 
   /* ---------- data ---------- */
   function all(make, cap) {   // read past the 1000-row limit
@@ -178,7 +178,7 @@
   function draw() {
     var todo = rows.filter(toDo).length;
     $("nNew").hidden = !todo; $("nNew").textContent = todo;
-    ({ overview: drawOverview, orders: drawOrders, customers: drawCustomers, payments: drawPayments, products: drawProducts, delivery: drawDelivery, promos: drawPromos, reviews: drawReviews, analytics: drawAnalytics, chats: drawChats, settings: function () {} })[view]();
+    ({ overview: drawOverview, orders: drawOrders, customers: drawCustomers, payments: drawPayments, carts: function () { drawCarts(range); }, products: drawProducts, delivery: drawDelivery, promos: drawPromos, reviews: drawReviews, analytics: drawAnalytics, chats: drawChats, settings: function () {} })[view]();
   }
 
   function kpi(label, value, sub) { return '<div class="kpi"><span>' + esc(label) + "</span><b>" + esc(value) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</div>"; }
@@ -188,7 +188,6 @@
     var lbl = d === 1 ? "today" : "last " + d + " days";
     $("kpis").innerHTML = kpi("Sales", bd(money), lbl) + kpi("Paid orders", paid.length, lbl) + kpi("Average order", paid.length ? bd(money / paid.length) : "–", "including delivery") +
       kpi("Delivery fees", bd(fees), "collected " + lbl) + kpi("Visitors", vis, today + " today") + kpi("Conversion", pct(paid.length, vis), "visitors who paid");
-    drawCarts(d);
     var todo = rows.filter(toDo), wait = rows.filter(function (o) { return o.status === "pending_payment" && !cashDue(o); });
     $("todo").hidden = !todo.length && !wait.length;
     $("todo").innerHTML = (todo.length ? "<b>" + todo.length + " " + (todo.length === 1 ? "order is" : "orders are") + " waiting to be delivered.</b> " : "") + (wait.length ? wait.length + " waiting for payment. " : "") + '<button class="link" data-go="orders">Open orders</button>';
@@ -228,12 +227,12 @@
     return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago";
   }
   function drawCarts(d) {
-    var list = openCarts(90);   // always every open cart (last 90 days), not just the chosen range
+    var list = openCarts(d);
     $("cartSum").textContent = list.length + (list.length === 1 ? " person" : " people");
     $("carts").innerHTML = list.length ? '<table class="tbl"><thead><tr><th>Toys added</th><th>Got to checkout</th><th>Phone or computer</th><th class="r">Last seen</th></tr></thead><tbody>' + list.slice(0, 200).map(function (v) {
       return "<tr><td>" + esc(Object.keys(v.adds).map(function (id) { return pname(id) + (v.adds[id] > 1 ? " ×" + v.adds[id] : ""); }).join(", ") || "Toys") + "</td><td>" + (v.checkout ? "Yes" : "No") + "</td><td>" + (v.device === "mobile" ? "Phone" : v.device === "desktop" ? "Computer" : "–") +
         '</td><td class="r" title="' + esc(when(v.last)) + '">' + esc(agoText(v.last)) + "</td></tr>";
-    }).join("") + "</tbody></table>" : '<p class="muted" style="margin:0">Nobody has left toys in their cart.</p>';
+    }).join("") + "</tbody></table>" : '<p class="muted" style="margin:0">Nobody has left toys in their cart in this period.</p>';
   }
 
   /* ---------- orders ---------- */
