@@ -188,6 +188,7 @@
     var lbl = d === 1 ? "today" : "last " + d + " days";
     $("kpis").innerHTML = kpi("Sales", bd(money), lbl) + kpi("Paid orders", paid.length, lbl) + kpi("Average order", paid.length ? bd(money / paid.length) : "–", "including delivery") +
       kpi("Delivery fees", bd(fees), "collected " + lbl) + kpi("Visitors", vis, today + " today") + kpi("Conversion", pct(paid.length, vis), "visitors who paid");
+    drawCarts(d);
     var todo = rows.filter(toDo), wait = rows.filter(function (o) { return o.status === "pending_payment" && !cashDue(o); });
     $("todo").hidden = !todo.length && !wait.length;
     $("todo").innerHTML = (todo.length ? "<b>" + todo.length + " " + (todo.length === 1 ? "order is" : "orders are") + " waiting to be delivered.</b> " : "") + (wait.length ? wait.length + " waiting for payment. " : "") + '<button class="link" data-go="orders">Open orders</button>';
@@ -206,6 +207,33 @@
     hbars($("byBlock"), Object.keys(bl).sort(function (a, b) { return bl[b] - bl[a]; }).slice(0, 8).map(function (k) { var b = blocks.filter(function (x) { return x.block === +k; })[0]; return { t: "Block " + k + (b && b.area ? " · " + b.area : ""), v: bl[k] }; }), "No delivery orders in this period yet.");
     var lt = rows.slice(0, 6);
     $("latest").innerHTML = lt.length ? '<table class="tbl">' + lt.map(function (o) { return '<tr class="is-click" data-o="' + o.id + '"><td><b>' + esc(o.name) + '</b><br><span class="muted mono" style="font-size:var(--text-xs)">' + esc(o.code) + '</span></td><td>' + pill(stOf(o)) + '</td><td class="r">' + bd(o.amount_fils) + "</td></tr>"; }).join("") + "</table>" : '<p class="muted" style="margin:0">No orders yet.</p>';
+  }
+
+  /* ---------- carts not ordered: visitors whose last "add to cart" came after their last paid order ---------- */
+  function openCarts(d) {
+    var by = {};
+    ev.slice().reverse().forEach(function (e) {   // oldest first
+      if (!e.visitor_id) return;
+      var v = by[e.visitor_id] || (by[e.visitor_id] = { adds: {}, last: null, lastAdd: null, checkout: false, device: e.device });
+      v.last = e.at; if (e.device) v.device = e.device;
+      if (e.type === "add") { v.lastAdd = e.at; if (e.product_id) v.adds[e.product_id] = (v.adds[e.product_id] || 0) + 1; }
+      else if (e.type === "checkout" && v.lastAdd) v.checkout = true;
+      else if (e.type === "order") { v.adds = {}; v.lastAdd = null; v.checkout = false; }   // they ordered: cart starts again
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).filter(function (v) { return v.lastAdd && inRange(v.lastAdd, d); })
+      .sort(function (a, b) { return a.last < b.last ? 1 : -1; });
+  }
+  function agoText(t) {
+    var m = Math.round((Date.now() - new Date(t)) / 6e4);
+    return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago";
+  }
+  function drawCarts(d) {
+    var list = openCarts(d), now = list.filter(function (v) { return Date.now() - new Date(v.last) < 864e5; }).length;
+    $("cartSum").textContent = list.length + (list.length === 1 ? " person" : " people") + " · " + now + " in the last 24 h";
+    $("carts").innerHTML = list.length ? '<table class="tbl"><thead><tr><th>Toys added</th><th>Got to checkout</th><th>Phone or computer</th><th class="r">Last seen</th></tr></thead><tbody>' + list.slice(0, 40).map(function (v) {
+      return "<tr><td>" + esc(Object.keys(v.adds).map(function (id) { return pname(id) + (v.adds[id] > 1 ? " ×" + v.adds[id] : ""); }).join(", ") || "Toys") + "</td><td>" + (v.checkout ? "Yes" : "No") + "</td><td>" + (v.device === "mobile" ? "Phone" : v.device === "desktop" ? "Computer" : "–") +
+        '</td><td class="r" title="' + esc(when(v.last)) + '">' + esc(agoText(v.last)) + "</td></tr>";
+    }).join("") + "</tbody></table>" : '<p class="muted" style="margin:0">Nobody has left toys in their cart in this period.</p>';
   }
 
   /* ---------- orders ---------- */

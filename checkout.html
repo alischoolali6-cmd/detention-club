@@ -329,7 +329,7 @@
       busy = false; delete b.dataset.state; b.textContent = payLabel();
       if (r.error) { $("err").textContent = errText(r.error); return; }
       var d = r.data, o = { pickup: !!d.pickup, code: d.code, token: d.claim_token, amount_fils: d.amount_fils, discount_fils: d.discount_fils || 0, delivery_fils: d.delivery_fils, block: block(), promo: d.promo_code, items: d.items, hold_expires_at: d.hold_expires_at, name: $("fName").value.trim(), phone: phone() };
-      if (d.free) { DC.cart.clear(); return done(o); }
+      if (d.free) { DC.cart.clear(); DC.track("order"); return done(o); }
       if (d.pay_method === "cash") { o.cash = true; DC.cart.clear(); return done(o); }
       try { localStorage.setItem(HOLD, JSON.stringify(o)); } catch (e) {}
       enterPaying(o);
